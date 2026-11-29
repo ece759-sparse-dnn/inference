@@ -16,11 +16,14 @@
 #include "sdnn/backend.hpp"
 #include "sdnn/config.hpp"
 #include "sdnn/dataset.hpp"
+#include "sdnn/phases.hpp"
 
 namespace {
 
 constexpr std::string_view kCsvHeader =
     "backend,neurons,layers,images,threads,seconds,edges_per_second,pass";
+constexpr std::string_view kPhasesHeader =
+    "backend,neurons,layers,images,threads,rep,phase,ms";
 
 struct Options {
   std::string backend = "serial";
@@ -31,13 +34,14 @@ struct Options {
   std::vector<std::pair<std::string, std::string>> overrides;
   std::filesystem::path data_dir;
   std::filesystem::path csv;
+  std::filesystem::path phases;
 };
 
 [[noreturn]] void usage(const char *prog) {
   std::cerr << "usage: " << prog
             << " [--backend NAME] [--size N] [--layers L] [--data-dir DIR]"
                " [--csv FILE] [--set KEY=VALUE]... [--warmup N] [--repeat N]"
-               "\nbackends:";
+               " [--phases FILE]\nbackends:";
   for (const auto &backend : sdnn::backends()) {
     std::cerr << ' ' << backend.name;
   }
@@ -71,6 +75,8 @@ Options parse(int argc, char **argv) {
       opts.data_dir = value;
     } else if (flag == "--csv") {
       opts.csv = value;
+    } else if (flag == "--phases") {
+      opts.phases = value;
     } else if (flag == "--warmup") {
       opts.warmup = std::stoi(value);
     } else if (flag == "--repeat") {
@@ -89,6 +95,19 @@ double median(std::vector<double> values) {
   std::ranges::sort(values);
   const auto n = values.size();
   return n % 2 ? values[n / 2] : (values[n / 2 - 1] + values[n / 2]) / 2;
+}
+
+// Appends `rows` to the CSV at `path`, writing `header` first if the file is
+// new or empty.
+void append_csv(const std::filesystem::path &path, std::string_view header,
+                const std::string &rows) {
+  const bool fresh =
+      !std::filesystem::exists(path) || std::filesystem::file_size(path) == 0;
+  std::ofstream out(path, std::ios::app);
+  if (fresh) {
+    out << header << '\n';
+  }
+  out << rows;
 }
 
 } // namespace
@@ -140,8 +159,12 @@ int main(int argc, char **argv) {
 
     // Report the median of the timed runs; it ignores the odd slow run.
     std::vector<double> seconds;
+    std::vector<sdnn::PhaseTimes> phases(opts.repeat);
     bool pass = true;
     for (int i = 0; i < opts.repeat; ++i) {
+      if (!opts.phases.empty()) {
+        options.phases = &phases[i];
+      }
       const auto start = std::chrono::steady_clock::now();
 
       const auto rows = backend->infer(dataset, opts.layers, options);
@@ -150,26 +173,40 @@ int main(int argc, char **argv) {
           std::chrono::steady_clock::now() - start;
       seconds.push_back(elapsed.count());
       pass = pass && rows == truth->second;
+      // The whole call, so the phases can be checked against what they add
+      // up to.
+      phases[i].add("total", 1e3 * elapsed.count());
     }
     const double elapsed = median(seconds);
     const double edges = static_cast<double>(dataset.images.rows) *
                          dataset.layers.nnz_per_layer * opts.layers;
 
-    std::ostringstream row;
-    row << label << ',' << dataset.layers.neurons << ',' << opts.layers << ','
-        << dataset.images.rows << ',' << omp_get_max_threads() << ','
-        << elapsed << ',' << edges / elapsed << ','
-        << (pass ? "true" : "false");
+    std::ostringstream run;
+    run << label << ',' << dataset.layers.neurons << ',' << opts.layers << ','
+        << dataset.images.rows << ',' << omp_get_max_threads() << ',';
 
-    std::cout << kCsvHeader << '\n' << row.str() << '\n';
+    std::ostringstream row;
+    row << run.str() << elapsed << ',' << edges / elapsed << ','
+        << (pass ? "true" : "false") << '\n';
+
+    std::cout << kCsvHeader << '\n' << row.str();
     if (!opts.csv.empty()) {
-      const bool fresh = !std::filesystem::exists(opts.csv) ||
-                         std::filesystem::file_size(opts.csv) == 0;
-      std::ofstream out(opts.csv, std::ios::app);
-      if (fresh) {
-        out << kCsvHeader << '\n';
+      append_csv(opts.csv, kCsvHeader, row.str());
+    }
+
+    if (!opts.phases.empty()) {
+      std::ostringstream rows;
+      for (int i = 0; i < opts.repeat; ++i) {
+        for (const auto &[name, ms] : phases[i].phases) {
+          rows << run.str() << i << ',' << name << ',' << ms << '\n';
+        }
       }
-      out << row.str() << '\n';
+      append_csv(opts.phases, kPhasesHeader, rows.str());
+      if (phases.front().phases.size() == 1) {
+        std::cerr << "note: backend '" << backend->name
+                  << "' records no phases; " << opts.phases
+                  << " has totals only\n";
+      }
     }
     return pass ? 0 : 1;
   } catch (const std::exception &e) {

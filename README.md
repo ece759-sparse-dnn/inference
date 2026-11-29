@@ -129,7 +129,7 @@ order. In Euler job 128922 on one RTX 4000 SFF Ada, confirmation medians were
 ```bash
 ./build/<preset>/apps/sdnn_run \
   [--backend NAME] [--size N] [--layers L] [--data-dir DIR] [--csv FILE] \
-  [--set KEY=VALUE]... [--warmup N] [--repeat N]
+  [--set KEY=VALUE]... [--warmup N] [--repeat N] [--phases FILE]
 ```
 
 | Option | Default |
@@ -142,6 +142,7 @@ order. In Euler job 128922 on one RTX 4000 SFF Ada, confirmation medians were
 | `--set` | the backend preset's options |
 | `--warmup` | `0` |
 | `--repeat` | `1` |
+| `--phases` | none |
 
 `--backend` takes a backend or one of its presets (`sdnn_run` with no
 arguments lists them). `--set` overrides one option of that preset and may be
@@ -166,6 +167,19 @@ backend,neurons,layers,images,threads,seconds,edges_per_second,pass
 context creation, OpenMP thread startup) stay out of the measurement.
 `--repeat N` times N runs; `seconds` is their median and `pass` requires every
 run to match. The defaults time a single cold run, as before.
+
+`--phases FILE` appends a per-phase breakdown of every timed run to FILE, one
+row per phase:
+
+```text
+backend,neurons,layers,images,threads,rep,phase,ms
+```
+
+Backends name their own phases (e.g. `convert`, `upload`, `layers`) and record
+them with `sdnn::record_phase` (`sdnn/phases.hpp`), which does nothing unless
+`--phases` was given. `sdnn_run` adds a `total` row per run, the same
+measurement as `seconds`, so missing time shows up as a gap. A backend that
+records nothing still gets its `total` rows.
 
 `OMP_NUM_THREADS` should be set for OpenMP runs.
 
