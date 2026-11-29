@@ -15,3 +15,6 @@ sdnn-run-*.out
 sdnn-bench-*.out
 sdnn-build-*.out
 sdnn-test-*.out
+
+# CHTC submit outputs
+chtc-out/

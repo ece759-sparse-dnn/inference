@@ -297,8 +297,8 @@ Optimizations are options of an existing backend, not new backends, so they
 share its code, tests and benchmark path.
 
 1. Add a field to the backend's options struct (e.g. `CudaOptions`) in
-   `include/sdnn/backend.hpp`, defaulting to the unoptimized behavior.
-2. Give it a key in `set_option` in `src/backends.cpp`, prefixed with the
+   `include/sdnn/config.hpp`, defaulting to the unoptimized behavior.
+2. Give it a key in `set_option` in `src/config.cpp`, prefixed with the
    backend's `option_group` (e.g. `cuda.`), so `--set` and sweeps can reach
    it.
 3. Optionally add a named preset to `backends()`. Every preset is checked

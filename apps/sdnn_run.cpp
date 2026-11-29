@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "sdnn/backend.hpp"
+#include "sdnn/config.hpp"
 #include "sdnn/dataset.hpp"
 
 namespace {
@@ -88,8 +89,13 @@ int main(int argc, char **argv) {
   sdnn::InferOptions options = backend->preset;
   std::string label(backend->name);
   for (const auto &[key, value] : opts.overrides) {
+    if (!sdnn::accepts(*backend, key)) {
+      std::cerr << "error: option '" << key << "' does not apply to backend '"
+                << backend->name << "'\n";
+      usage(argv[0]);
+    }
     try {
-      sdnn::set_option(*backend, options, key, value);
+      sdnn::set_option(options, key, value);
     } catch (const std::invalid_argument &e) {
       std::cerr << "error: " << e.what() << '\n';
       usage(argv[0]);
