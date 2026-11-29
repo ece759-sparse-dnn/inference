@@ -4,10 +4,13 @@
 #include "cuda/device_ell.cuh"
 #include "cuda/device_views.cuh"
 #include "cuda/kernels.cuh"
+#include "cuda/phase_timeline.cuh"
 #include "sdnn/backend.hpp"
 #include "sdnn/dense.hpp"
 #include "sdnn/ell.hpp"
+#include "sdnn/phases.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -57,10 +60,32 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
     return {};
   }
 
-  const cuda::DeviceEllLayers weights(
-      ell::from_transpose(d.layers, num_layers));
+  // The first CUDA call in a process creates the context, which takes 100+
+  // ms. Forcing it here gives it its own phase instead of inflating "upload".
+  // It is a host-side cost with no events yet, so it uses the host clock.
+  const auto init_start = std::chrono::steady_clock::now();
+  cuda::check(cudaFree(nullptr));
+  const std::chrono::duration<double, std::milli> init =
+      std::chrono::steady_clock::now() - init_start;
+  record_phase(options, "init", init.count());
 
-  cuda::DeviceActivations acts(dense::from_csr(d.images));
+  // Phases from here on: convert (CPU: CSR to ELL and to dense), upload
+  // (cudaMalloc + host-to-device copies), layers (the layer kernels), compact
+  // (row compaction, if enabled) and result (finding the active rows and
+  // copying them back).
+  cuda::PhaseTimeline timeline(options);
+
+  timeline.mark("convert");
+  const auto host_weights = ell::from_transpose(d.layers, num_layers);
+  timeline.mark("upload");
+  const cuda::DeviceEllLayers weights(host_weights);
+
+  timeline.mark("convert");
+  const auto host_images = dense::from_csr(d.images);
+  timeline.mark("upload");
+  cuda::DeviceActivations acts(host_images);
+
+  timeline.mark("layers");
 
   const dim3 block(kBlockSize);
   const auto blocks =
@@ -70,10 +95,12 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
 
   for (std::size_t l{}; l < num_layers; ++l) {
     if (after_layer > 0 && l == static_cast<std::size_t>(after_layer)) {
+      timeline.mark("compact");
       // Snapshot before set_rows() so the source keeps its full row count.
       const auto src = acts.in();
       original_ids = active_rows(src);
       if (original_ids.empty()) {
+        timeline.finish();
         return {};
       }
       if (original_ids.size() < static_cast<std::size_t>(acts.rows())) {
@@ -87,6 +114,7 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
         cuda::check(cudaGetLastError());
         acts.swap();
       }
+      timeline.mark("layers");
     }
     const dim3 grid(blocks, static_cast<unsigned>(acts.rows()));
     cuda::ell_relu_kernel<<<grid, block>>>(d.ymax, d.bias, weights.layer(l),
@@ -95,12 +123,14 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
     acts.swap();
   }
 
+  timeline.mark("result");
   auto result = active_rows(acts.in());
   if (!original_ids.empty()) {
     for (auto &id : result) {
       id = original_ids[id];
     }
   }
+  timeline.finish();
   return result;
 }
 

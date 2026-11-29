@@ -181,6 +181,20 @@ them with `sdnn::record_phase` (`sdnn/phases.hpp`), which does nothing unless
 measurement as `seconds`, so missing time shows up as a gap. A backend that
 records nothing still gets its `total` rows.
 
+The CUDA backends record `init` (CUDA context creation), `convert` (CSR to
+ELL and dense on the CPU), `upload` (`cudaMalloc` and host-to-device copies),
+`layers` (the layer kernels), `compact` (only with `cuda.compact_after`) and
+`result` (finding the active rows and copying them back). Everything after
+`init` is timed with CUDA events (`src/cuda/phase_timeline.cuh`), since kernel
+launches return before the kernels run. Use `--warmup 1` for steady-state
+numbers: a cold run's `init` is context creation, and its first kernel launch
+also loads the kernels, which lands in `layers`.
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda_compact8 --warmup 1 --repeat 5 \
+  --phases phases.csv
+```
+
 `OMP_NUM_THREADS` should be set for OpenMP runs.
 
 ## Running on Euler (Slurm)
