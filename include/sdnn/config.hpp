@@ -14,9 +14,16 @@ struct CudaOptions {
   int compact_after = 0;
 };
 
+struct PhaseTimes; // sdnn/phases.hpp
+
 struct InferOptions {
   /// Runtime configuration for CUDA backends
   CudaOptions cuda;
+
+  /// Output, not configuration: if non-null, the backend records how long
+  /// each of its phases took (setup, transfers, kernels). Set by sdnn_run
+  /// --phases, never by --set. Backends that record nothing just ignore it.
+  PhaseTimes *phases = nullptr;
 };
 
 /**
