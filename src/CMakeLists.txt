@@ -3,6 +3,7 @@ add_library(sdnn)
 target_sources(sdnn
   PRIVATE
     backends.cpp
+    config.cpp
     csr.cpp
     dataset.cpp
     dense.cpp
@@ -16,10 +17,12 @@ target_sources(sdnn
     BASE_DIRS ${PROJECT_SOURCE_DIR}/include
     FILES
       ${PROJECT_SOURCE_DIR}/include/sdnn/backend.hpp
+      ${PROJECT_SOURCE_DIR}/include/sdnn/config.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/csr.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/dataset.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/dense.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/npy.hpp
+      ${PROJECT_SOURCE_DIR}/include/sdnn/util.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/version.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/ell.hpp
 )
@@ -40,6 +43,7 @@ if(SDNN_ENABLE_CUDA)
       cuda.cu
       cuda/kernels.cu
       cuda/check.cuh
+      cuda/device_activations.cuh
       cuda/device_buffer.cuh
       cuda/device_ell.cuh
       cuda/device_views.cuh

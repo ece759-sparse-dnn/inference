@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "sdnn/backend.hpp"
+#include "sdnn/config.hpp"
+#include "sdnn/util.hpp"
 
 class BackendTest : public testing::TestWithParam<sdnn::Backend> {
 protected:
@@ -90,38 +92,34 @@ constexpr sdnn::Backend kNoOptions{"no_options", nullptr};
 
 TEST(SetOption, ParsesInteger) {
   sdnn::InferOptions options;
-  sdnn::set_option(kGpuLike, options, "cuda.compact_after", "7");
+  sdnn::set_option(options, "cuda.compact_after", "7");
   EXPECT_EQ(options.cuda.compact_after, 7);
 }
 
 TEST(SetOption, UnknownKeyThrows) {
   sdnn::InferOptions options;
-  EXPECT_THROW(sdnn::set_option(kGpuLike, options, "cuda.nope", "1"),
+  EXPECT_THROW(sdnn::set_option(options, "cuda.nope", "1"),
                std::invalid_argument);
 }
 
 TEST(SetOption, MalformedValueThrows) {
   sdnn::InferOptions options;
-  EXPECT_THROW(sdnn::set_option(kGpuLike, options, "cuda.compact_after", "8x"),
+  EXPECT_THROW(sdnn::set_option(options, "cuda.compact_after", "8x"),
                std::invalid_argument);
-  EXPECT_THROW(sdnn::set_option(kGpuLike, options, "cuda.compact_after", ""),
+  EXPECT_THROW(sdnn::set_option(options, "cuda.compact_after", ""),
                std::invalid_argument);
 }
 
-TEST(SetOption, OtherBackendsOptionsThrow) {
-  sdnn::InferOptions options;
-  EXPECT_THROW(sdnn::set_option(kNoOptions, options, "cuda.compact_after", "8"),
-               std::invalid_argument);
-  EXPECT_EQ(options.cuda.compact_after, 0);
+TEST(Accepts, MatchesOptionGroup) {
+  EXPECT_TRUE(sdnn::accepts(kGpuLike, "cuda.compact_after"));
+  EXPECT_FALSE(sdnn::accepts(kGpuLike, "cudax.compact_after"));
+  EXPECT_FALSE(sdnn::accepts(kNoOptions, "cuda.compact_after"));
 }
 
-TEST(SetOption, RegisteredCpuBackendsRejectGpuOptions) {
+TEST(Accepts, RegisteredCpuBackendsRejectGpuOptions) {
   for (const auto &backend : sdnn::backends()) {
     if (backend.option_group.empty()) {
-      sdnn::InferOptions options;
-      EXPECT_THROW(
-          sdnn::set_option(backend, options, "cuda.compact_after", "8"),
-          std::invalid_argument)
+      EXPECT_FALSE(sdnn::accepts(backend, "cuda.compact_after"))
           << backend.name;
     }
   }

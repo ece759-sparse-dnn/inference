@@ -4,6 +4,11 @@ namespace sdnn::cuda {
 
 namespace {
 
+/**
+ * @param `x`   the neuron input
+ * @param `mx`  the ceiling to clip at
+ * @returns ReLU
+ */
 __device__ auto relu(float x, float mx) -> float {
   return fmaxf(0.0f, fminf(x, mx));
 }

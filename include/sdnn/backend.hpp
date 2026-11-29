@@ -1,32 +1,19 @@
 /**
- * The generic interface that backends implement.
+ * The generic interface that backends implement
+ * - backends also have configurable runtime options
  */
 
 #pragma once
 
+#include "sdnn/config.hpp"
+#include "sdnn/dataset.hpp"
+
 #include <cstdint>
 #include <span>
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
-#include "sdnn/dataset.hpp"
-
 namespace sdnn {
-
-struct not_implemented : std::logic_error {
-  using std::logic_error::logic_error;
-};
-
-struct CudaOptions {
-  // Zero disables compaction. A positive value packs active rows after that
-  // layer.
-  int compact_after = 0;
-};
-
-struct InferOptions {
-  CudaOptions cuda;
-};
 
 using InferFn = std::vector<std::int32_t> (*)(const Dataset &, int,
                                               const InferOptions &);
@@ -34,9 +21,7 @@ using InferFn = std::vector<std::int32_t> (*)(const Dataset &, int,
 struct Backend {
   std::string_view name;
   InferFn infer;
-  // Prefix of the option keys this backend reads, e.g. "cuda" for
-  // "cuda.compact_after". Empty if it takes no options.
-  std::string_view option_group{};
+  std::string_view option_group{}; /**< Prefix of the option key */
   InferOptions preset{};
 };
 
@@ -51,10 +36,9 @@ std::vector<std::int32_t> infer_cuda(const Dataset &dataset, int layers,
 
 std::span<const Backend> backends();
 
-// Sets the option named by a dotted key, e.g. "cuda.compact_after". Throws
-// std::invalid_argument for an unknown key, a key outside the backend's
-// option_group, or a malformed value.
-void set_option(const Backend &backend, InferOptions &options,
-                std::string_view key, std::string_view value);
+/**
+ * @returns whether `key` belongs to `backend.option_group`
+ */
+bool accepts(const Backend &backend, std::string_view key);
 
 } // namespace sdnn
