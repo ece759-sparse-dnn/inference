@@ -22,6 +22,7 @@ target_sources(sdnn
       ${PROJECT_SOURCE_DIR}/include/sdnn/dataset.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/dense.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/npy.hpp
+      ${PROJECT_SOURCE_DIR}/include/sdnn/phases.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/util.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/version.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/ell.hpp
@@ -48,6 +49,7 @@ if(SDNN_ENABLE_CUDA)
       cuda/device_ell.cuh
       cuda/device_views.cuh
       cuda/kernels.cuh
+      cuda/phase_timeline.cuh
   )
 
   target_compile_features(sdnn PUBLIC cuda_std_20)
