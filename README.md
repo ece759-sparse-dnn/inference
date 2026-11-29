@@ -129,7 +129,7 @@ order. In Euler job 128922 on one RTX 4000 SFF Ada, confirmation medians were
 ```bash
 ./build/<preset>/apps/sdnn_run \
   [--backend NAME] [--size N] [--layers L] [--data-dir DIR] [--csv FILE] \
-  [--set KEY=VALUE]...
+  [--set KEY=VALUE]... [--warmup N] [--repeat N]
 ```
 
 | Option | Default |
@@ -140,6 +140,8 @@ order. In Euler job 128922 on one RTX 4000 SFF Ada, confirmation medians were
 | `--data-dir` | `$SDNN_DATA_DIR`, else `inference/data` |
 | `--csv` | none |
 | `--set` | the backend preset's options |
+| `--warmup` | `0` |
+| `--repeat` | `1` |
 
 `--backend` takes a backend or one of its presets (`sdnn_run` with no
 arguments lists them). `--set` overrides one option of that preset and may be
@@ -159,6 +161,11 @@ row is always printed to stdout with the format
 ```text
 backend,neurons,layers,images,threads,seconds,edges_per_second,pass
 ```
+
+`--warmup N` runs inference N times untimed first, so one-time costs (CUDA
+context creation, OpenMP thread startup) stay out of the measurement.
+`--repeat N` times N runs; `seconds` is their median and `pass` requires every
+run to match. The defaults time a single cold run, as before.
 
 `OMP_NUM_THREADS` should be set for OpenMP runs.
 
