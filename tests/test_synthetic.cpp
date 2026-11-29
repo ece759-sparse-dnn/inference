@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "sdnn/backend.hpp"
+#include "sdnn/util.hpp"
 
 namespace {
 
