@@ -31,13 +31,14 @@ For help / info,
 ```bash
 uv run --project python sdnn-tools -h
 ```
-To download datasets,
+To download and serialize datasets in one streamed pass (no raw TSVs on disk),
 ```bash
-uv run --project python sdnn-tools download -h
-uv run --project python sdnn-tools download -s 1024
+uv run --project python sdnn-tools fetch -h
+uv run --project python sdnn-tools fetch -s 1024
 ```
-To serialize downloaded datasets,
+Or, to keep the raw TSVs, download and then serialize them separately,
 ```bash
+uv run --project python sdnn-tools download -s 1024
 uv run --project python sdnn-tools convert -h
 uv run --project python sdnn-tools convert -s 1024
 ```
@@ -213,18 +214,17 @@ scripts/slurm/data.sh
 ```
 
 This installs uv into `~/.local/bin` if it isn't on your `PATH`, then
-runs `sdnn-tools download` and `convert` into `data/` in the repo, where
-`sdnn_run` and the Slurm scripts look by default. Sizes that are already
-converted are skipped. Set `PRUNE_RAW=1` to delete the raw TSVs after
-conversion.
+runs `sdnn-tools fetch` into `data/` in the repo, where `sdnn_run` and the
+Slurm scripts look by default. Sizes that are already converted are skipped.
+No raw TSVs are written, so disk use is just the converted size.
 
 To keep the data elsewhere, export `SDNN_DATA_DIR` (in `~/.zshrc`, or
 `~/.bashrc` for bash).
 
 > [!WARNING]
 > Data counts against your home quota. Converted sizes are roughly 0.5 GB
-> (1024), 2 GB (4096), 9 GB (16384) and 35 GB (65536), and the raw downloads
-> are larger.
+> (1024), 2 GB (4096), 9 GB (16384) and 35 GB (65536). `fetch` never keeps
+> the (much larger) raw TSVs on disk.
 
 ### Build
 
