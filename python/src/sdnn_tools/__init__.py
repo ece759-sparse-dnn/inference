@@ -20,7 +20,8 @@ def main() -> None:
     )
 
     download_parser = subparsers.add_parser(
-        "download", help="Download unserialized graph challenge datasets into <data>/raw"
+        "download",
+        help="Download unserialized graph challenge datasets into <data>/raw",
     )
     download_parser.add_argument(
         "-s",
