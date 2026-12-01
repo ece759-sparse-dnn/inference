@@ -1,0 +1,70 @@
+Bootstrap: docker
+From: nvidia/cuda:13.0.0-devel-ubuntu24.04
+
+# Toolchain image for building and running sdnn on CHTC.
+
+%labels
+    Project sdnn
+    CUDA 13.0.0
+    GCC 15
+
+%environment
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+
+    export CC=gcc-15
+    export CXX=g++-15
+    export CUDAHOSTCXX=g++-15
+
+    export UV_PYTHON_INSTALL_DIR=/opt/uv/python
+    export UV_CACHE_DIR="${_CONDOR_SCRATCH_DIR:-/tmp}/.uv-cache"
+    export UV_LINK_MODE=copy
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    UV_VERSION=0.13.1
+
+    chmod 1777 /tmp
+    echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-no-sandbox
+
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        ca-certificates curl git software-properties-common gpg-agent
+
+    add-apt-repository -y ppa:ubuntu-toolchain-r/test
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        gcc-15 g++-15 \
+        cmake ninja-build \
+        less vim-tiny
+
+    curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" \
+        | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+
+    export UV_PYTHON_INSTALL_DIR=/opt/uv/python
+    uv python install 3.12
+    chmod -R a+rX /opt/uv
+
+    apt-get clean
+    rm -rf /var/lib/apt/lists/* /etc/apt/apt.conf.d/99-no-sandbox
+
+%test
+    set -eu
+    g++-15 --version | head -n1
+    nvcc --version | tail -n1
+    cmake --version | head -n1
+    echo "ninja $(ninja --version)"
+    uv --version
+    UV_CACHE_DIR=/tmp/.uv-cache UV_PYTHON_INSTALL_DIR=/opt/uv/python \
+        uv python find 3.12
+
+%help
+    Toolchain for sdnn (Sparse DNN Graph Challenge inference).
+
+    From the repo root, inside the container:
+        cmake --preset cuda-chtc
+        cmake --build --preset cuda-chtc
+        ./build/cuda-chtc/apps/sdnn_run --backend cuda --size 1024 --layers 120
+
+        uv run --project python sdnn-tools -h

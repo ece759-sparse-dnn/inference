@@ -1,5 +1,6 @@
 #!/bin/bash -l
-# Download and convert datasets with sdnn-tools.
+# Download and convert datasets with `sdnn-tools fetch`, which streams
+# straight into bin/ without writing raw TSVs.
 #
 # Usage, on the Euler login node (compute nodes may not have internet access):
 #   scripts/slurm/data.sh [SIZE...]
@@ -14,8 +15,7 @@
 # shell rc files.
 #
 # Writes to SDNN_DATA_DIR (default data/ in the repo).
-# Optional: UV_VERSION (default 0.13.1), UV_INSTALL_DIR (default ~/.local/bin),
-# PRUNE_RAW=1 to delete each size's raw TSVs once it is converted.
+# Optional: UV_VERSION (default 0.13.1), UV_INSTALL_DIR (default ~/.local/bin).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -57,15 +57,7 @@ echo "data:  $SDNN_DATA_DIR"
 echo "sizes: ${todo[*]}"
 echo
 
-sdnn_tools download -s "${todo[@]}"
-sdnn_tools convert -s "${todo[@]}"
-
-if [[ ${PRUNE_RAW:-0} == 1 ]]; then
-  for size in "${todo[@]}"; do
-    [[ -f $SDNN_DATA_DIR/bin/neuron$size/.done ]] || die "neuron$size not converted; keeping raw files"
-    rm -rf "$SDNN_DATA_DIR/raw/neuron$size" "$SDNN_DATA_DIR/raw/.neuron$size.done"
-  done
-fi
+sdnn_tools fetch -s "${todo[@]}"
 
 echo
 echo "converted into $SDNN_DATA_DIR/bin"

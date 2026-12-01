@@ -1,0 +1,28 @@
+# Download + convert one dataset size and write its bin/ tarball to /staging.
+# Submit with scripts/chtc/submit.sh data SIZE, which sets the macros used here.
+
+container_image = osdf:///chtc$(staging)/$(sif)
+
+executable = scripts/chtc/data.sh
+arguments  = $(size) $(bin_version)
+
+out_tar = sdnn-bin-neuron$(size)-v$(bin_version).tar
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(code)
+transfer_output_files   = $(out_tar)
+transfer_output_remaps  = "$(out_tar) = file://$(staging)/$(out_tar)"
+
+# file:// output into /staging needs an execute node that mounts it
+requirements = (HasCHTCStaging == true)
+
+request_cpus   = 1
+request_memory = $(memory)
+request_disk   = $(disk)
+
+log    = chtc-out/logs/data-$(size)-$(Cluster).log
+output = chtc-out/logs/data-$(size)-$(Cluster).out
+error  = chtc-out/logs/data-$(size)-$(Cluster).err
+
+queue
