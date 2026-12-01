@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from . import constants, convert, download, layout, reference
+from . import constants, convert, download, fetch, layout, reference
 
 
 def main() -> None:
@@ -20,7 +20,7 @@ def main() -> None:
     )
 
     download_parser = subparsers.add_parser(
-        "download", help="Download graph challenge datasets into <data>/raw"
+        "download", help="Download unserialized graph challenge datasets into <data>/raw"
     )
     download_parser.add_argument(
         "-s",
@@ -49,6 +49,30 @@ def main() -> None:
         "--force", action="store_true", help="Re-convert even if already present"
     )
     convert_parser.set_defaults(func=convert.convert)
+
+    fetch_parser = subparsers.add_parser(
+        "fetch",
+        help="Download and serialize datasets into <data>/bin in one pass, without raw TSVs",
+    )
+    fetch_parser.add_argument(
+        "-s",
+        type=int,
+        nargs="+",
+        help="Size(s) of dataset (Neurons) to fetch",
+        default=[1024],
+        choices=constants.SIZES,
+        metavar="SIZE",
+    )
+    fetch_parser.add_argument(
+        "--force", action="store_true", help="Re-fetch even if already present"
+    )
+    fetch_parser.add_argument(
+        "--retries",
+        type=int,
+        default=2,
+        help="Times to restart a size after a failed transfer (default: 2)",
+    )
+    fetch_parser.set_defaults(func=fetch.fetch)
 
     verify_parser = subparsers.add_parser(
         "verify", help="Run the reference inference and compare against truth"
