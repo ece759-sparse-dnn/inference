@@ -65,12 +65,16 @@ data_tar() { echo "sdnn-bin-neuron$1-v$bin_version.tar"; }
 
 # Per-size resources. Disk/memory are estimates; check real usage after a run
 # with: condor_history <job> -af RequestDisk DiskUsage RequestMemory MemoryUsage
-# data jobs stream with `sdnn-tools fetch`, so disk is ~2x the converted size
-# (bin + tar while packing), not raw TSVs + bin.
-declare -A data_disk=([1024]=4GB [4096]=8GB [16384]=24GB [65536]=56GB)
+# Disk tables are GB for the job's own files only: data jobs stream with
+# `sdnn-tools fetch`, so ~2x the converted size (bin + tar while packing).
+# disk() adds the container image, which HTCondor copies into job scratch,
+# plus room for the build tree / uv environment.
+declare -A data_disk=([1024]=2 [4096]=6 [16384]=22 [65536]=54)
 declare -A data_mem=([1024]=4GB [4096]=4GB [16384]=8GB [65536]=16GB)
-declare -A bench_disk=([1024]=4GB [4096]=8GB [16384]=24GB [65536]=72GB)
+declare -A bench_disk=([1024]=2 [4096]=6 [16384]=22 [65536]=70)
 declare -A bench_mem=([1024]=4GB [4096]=8GB [16384]=24GB [65536]=48GB)
+sif_gb=$(( ($(stat -c %s "$staging/$sif") + (1 << 30) - 1) >> 30 ))
+disk() { echo "$(( $1 + sif_gb + 2 ))GB"; }
 
 for size in "${sizes[@]}"; do
   [[ -n ${data_disk[$size]:-} ]] || die "unsupported size $size (supported: ${!data_disk[*]})"
@@ -93,11 +97,11 @@ common=(
 )
 
 if [[ $kind == shell ]]; then
-  inputs=$code disk=8GB memory=8GB
+  inputs=$code disk=$(disk 6) memory=8GB
   if (( ${#sizes[@]} )); then
     size=${sizes[0]}
     inputs+=", osdf:///chtc$staging/$(data_tar "$size")"
-    disk=${bench_disk[$size]} memory=${bench_mem[$size]}
+    disk=$(disk "${bench_disk[$size]}") memory=${bench_mem[$size]}
   fi
   echo "starting interactive GPU job, commit=$commit; see scripts/chtc/shell.sub for setup"
   exec condor_submit -i "${common[@]}" \
@@ -113,11 +117,11 @@ for size in "${sizes[@]}"; do
     -a "size = $size"
   )
   if [[ $kind == data ]]; then
-    args+=(-a "disk = ${data_disk[$size]}" -a "memory = ${data_mem[$size]}")
+    args+=(-a "disk = $(disk "${data_disk[$size]}")" -a "memory = ${data_mem[$size]}")
   else
     args+=(
       -a "commit = $commit"
-      -a "disk = ${bench_disk[$size]}"
+      -a "disk = $(disk "${bench_disk[$size]}")"
       -a "memory = ${bench_mem[$size]}"
       -a "cpus = ${CPUS:-8}"
       -a "depths = ${DEPTHS:-120 480 1920}"

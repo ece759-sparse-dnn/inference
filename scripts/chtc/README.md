@@ -74,7 +74,9 @@ Anything left in the job's scratch directory is deleted when you `exit`.
 
 ## Housekeeping
 
-- **Resource requests** are per-size tables at the top of `submit.sh`. Check
+- **Resource requests** are per-size tables at the top of `submit.sh`. The
+  container image is copied into each job's scratch directory, so its size is
+  added to every disk request automatically. Check
   what a job actually used with
   `condor_history <job> -af RequestDisk DiskUsage RequestMemory MemoryUsage`.
 - **Changing the `.npy` format:** bump `BIN_VERSION` in
