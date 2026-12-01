@@ -50,7 +50,7 @@ fi
 mkdir -p "$SDNN_DATA_DIR"
 
 sdnn_tools() {
-  uv run --locked --project python sdnn-tools --data-dir "$SDNN_DATA_DIR" "$@"
+  uv run --locked --no-dev --project python sdnn-tools --data-dir "$SDNN_DATA_DIR" "$@"
 }
 
 echo "data:  $SDNN_DATA_DIR"

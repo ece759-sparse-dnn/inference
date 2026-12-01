@@ -201,7 +201,8 @@ also loads the kernels, which lands in `layers`.
 ## Running on Euler (Slurm)
 
 Euler is for building and testing on small datasets (1024 neurons). 
-Larger runs should use CHTC (files are too big for euler). 
+Larger runs should use CHTC (files are too big for euler); see
+[`scripts/chtc/README.md`](scripts/chtc/README.md). 
 Practically speaking, shared dataset directories aren't an option (max size 1000MB)
 
 Use Slurm. All scripts live in `scripts/slurm/` and are run from the repo root.

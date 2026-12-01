@@ -17,7 +17,8 @@ From: nvidia/cuda:13.0.0-devel-ubuntu24.04
     export CUDAHOSTCXX=g++-15
 
     export UV_PYTHON_INSTALL_DIR=/opt/uv/python
-    export UV_CACHE_DIR="${_CONDOR_SCRATCH_DIR:-/tmp}/.uv-cache"
+    # Jobs start in their scratch directory; /tmp on execute nodes is small.
+    export UV_CACHE_DIR="${_CONDOR_SCRATCH_DIR:-$PWD}/.uv-cache"
     export UV_LINK_MODE=copy
 
 %post

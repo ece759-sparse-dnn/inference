@@ -17,16 +17,24 @@ tar -xf sdnn-*.tar
 rm -f sdnn-*.tar
 export SDNN_DATA_DIR=$PWD/data
 
+# Keep uv's cache and temp files in job scratch, which counts toward
+# request_disk. The image's default can fall back to the node's small /tmp.
+export UV_CACHE_DIR=$PWD/.uv-cache TMPDIR=$PWD/.tmp
+mkdir -p "$TMPDIR"
+
 echo "host: $(hostname)"
 echo "size: $size   bin version: $bin_version"
 echo
 
 sdnn_tools() {
-  uv run --locked --project sdnn/python sdnn-tools --data-dir "$SDNN_DATA_DIR" "$@"
+  uv run --locked --no-dev --project sdnn/python sdnn-tools --data-dir "$SDNN_DATA_DIR" "$@"
 }
 
 sdnn_tools fetch -s "$size"
 [[ -f $SDNN_DATA_DIR/bin/neuron$size/.done ]] || { echo "error: conversion didn't finish" >&2; exit 1; }
+
+# The Python environment is no longer needed; free its disk before packing.
+rm -rf "$UV_CACHE_DIR" "$TMPDIR" sdnn/python/.venv
 
 # --remove-files deletes each file once it's in the tar, so peak disk is one
 # copy of the converted data plus the largest file (~16 GB for 65536).

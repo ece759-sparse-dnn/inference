@@ -90,9 +90,6 @@ code=chtc-out/src/sdnn-$commit.tar
 common=(
   -a "staging = $staging"
   -a "sif = $sif"
-  -a "code = $code"
-  -a "commit = $commit"
-  -a "bin_version = $bin_version"
 )
 
 if [[ $kind == shell ]]; then
@@ -109,11 +106,17 @@ if [[ $kind == shell ]]; then
 fi
 
 for size in "${sizes[@]}"; do
-  args=("${common[@]}" -a "size = $size")
+  args=(
+    "${common[@]}"
+    -a "code = $code"
+    -a "bin_version = $bin_version"
+    -a "size = $size"
+  )
   if [[ $kind == data ]]; then
     args+=(-a "disk = ${data_disk[$size]}" -a "memory = ${data_mem[$size]}")
   else
     args+=(
+      -a "commit = $commit"
       -a "disk = ${bench_disk[$size]}"
       -a "memory = ${bench_mem[$size]}"
       -a "cpus = ${CPUS:-8}"
