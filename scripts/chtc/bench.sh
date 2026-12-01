@@ -6,7 +6,10 @@
 # keeps -march=native and the CUDA arch matched to the node that runs it.
 #
 # Usage: bench.sh SIZE OUT_TAR
-# Environment (set by bench.sub): DEPTHS, REPS, BACKENDS, SDNN_COMMIT
+# Environment (set by bench.sub): DEPTHS, REPS, BACKENDS, SDNN_ARGS, SDNN_COMMIT
+#
+# run_one below is the only place that knows sdnn_run's command line; update
+# it when that CLI changes. SDNN_ARGS is appended verbatim to every run.
 set -euo pipefail
 
 size=${1:?usage: bench.sh SIZE OUT_TAR}
@@ -14,6 +17,7 @@ out_tar=${2:?usage: bench.sh SIZE OUT_TAR}
 depths=${DEPTHS:-120}
 reps=${REPS:-3}
 backends=${BACKENDS:-cuda}
+read -ra sdnn_args <<< "${SDNN_ARGS:-}"
 cpus=${_CONDOR_REQUEST_CPUS:-$(nproc)}
 
 section() { printf '\n==== %s ====\n' "$*"; }
@@ -46,6 +50,7 @@ section "node"
   echo "cpus:    $cpus"
   echo "gpu:     $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader)"
   echo "size:    $size   depths: $depths   reps: $reps   backends: $backends"
+  echo "args:    ${sdnn_args[*]:-none}"
 } | tee "$results/node.txt"
 
 section "build"
@@ -55,14 +60,20 @@ cmake --build --preset cuda-chtc -j "$cpus"
 section "unit tests"
 "$build/tests/sdnn_tests" | tee "$results/tests.txt"
 
+# One benchmark run: run_one BACKEND DEPTH
+run_one() {
+  "$bin" --backend "$1" --size "$size" --layers "$2" \
+    --csv "$results/bench.csv" --phases "$results/phases.csv" \
+    "${sdnn_args[@]}"
+}
+
 section "benchmark"
 export OMP_NUM_THREADS=$cpus OMP_PROC_BIND=close OMP_PLACES=cores
 for backend in $backends; do
   for depth in $depths; do
     for r in $(seq "$reps"); do
       echo "-- $backend layers=$depth rep=$r"
-      "$bin" --backend "$backend" --size "$size" --layers "$depth" \
-        --csv "$results/bench.csv" | tail -1
+      run_one "$backend" "$depth" | tail -1
     done
   done
 done
