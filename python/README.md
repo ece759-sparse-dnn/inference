@@ -17,12 +17,21 @@ from the `python/` subdirectory.
 
 | Subcommand | Description |
 | ---------- | ----------- |
+| `fetch -s SIZE... [--force] [--retries N]` | Download and serialize straight into `<data>/bin`, no raw TSVs |
 | `download -s SIZE...` | Download datasets into `<data>/raw` |
 | `convert -s SIZE... [--force]` | Serialize `<data>/raw` TSVs into `<data>/bin` |
 | `verify -s SIZE... [--layers L]` | Run the SciPy reference inference and compare with truth vals |
 
 `SIZE` is one of `1024`, `4096`, `16384`, `65536` (default `1024`). 
 `L` is one of `120`, `480`, `1920` (default `120`).
+
+Prefer `fetch`. It streams each layer out of the downloaded tarball and into
+the serialized arrays, so peak disk is only the `<data>/bin` output. That is
+about 0.5 GB for 1024 and 32.5 GB for 65536, where the raw TSVs alone would
+be about 80 GB. A dropped or corrupted transfer (truncated stream, bad gzip
+CRC) restarts that size from scratch, up to `--retries` times, and `.done`
+is only written once every layer has arrived. `download` + `convert` produce
+byte-identical output and are kept for inspecting the raw TSVs.
 
 ## Data Root
 
