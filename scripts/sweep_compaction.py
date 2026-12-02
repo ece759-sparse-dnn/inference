@@ -29,12 +29,26 @@ def main():
                 stdout = subprocess.check_output(command + flags, env=env, text=True)
                 (row,) = csv.DictReader(stdout.splitlines())
                 backend = f"cuda+cuda.compact_after={layer}" if layer else "cuda"
-                observed = tuple(row[key] for key in
-                                 ("backend", "neurons", "layers", "images", "threads", "pass"))
+                observed = tuple(
+                    row[key]
+                    for key in (
+                        "backend",
+                        "neurons",
+                        "layers",
+                        "images",
+                        "threads",
+                        "pass",
+                    )
+                )
                 if observed != (backend, "1024", "120", "60000", "1", "true"):
                     raise ValueError(f"Unexpected benchmark result: {row}")
-                record = dict(phase=phase, round=repeat, position=position,
-                              after_layer=layer, **row)
+                record = dict(
+                    phase=phase,
+                    round=repeat,
+                    position=position,
+                    after_layer=layer,
+                    **row,
+                )
                 if writer is None:
                     writer = csv.DictWriter(output, fieldnames=record)
                     writer.writeheader()
@@ -48,7 +62,9 @@ def main():
             rng.shuffle(order)
             measure("screen", repeat, order)
 
-        ranked = sorted(range(1, 120), key=lambda k: statistics.median(timings["screen", k]))
+        ranked = sorted(
+            range(1, 120), key=lambda k: statistics.median(timings["screen", k])
+        )
         finalists = sorted({0, 8, 10, *ranked[:5]})
         for cycle in range(2):
             rng.shuffle(finalists)
@@ -56,8 +72,12 @@ def main():
                 repeat = 1 + cycle * len(finalists) + shift
                 measure("confirm", repeat, finalists[shift:] + finalists[:shift])
 
-    for layer in sorted(finalists, key=lambda k: statistics.median(timings["confirm", k])):
-        print(f"layer={layer:3d}  median={statistics.median(timings['confirm', layer]):.6f} s")
+    for layer in sorted(
+        finalists, key=lambda k: statistics.median(timings["confirm", k])
+    ):
+        print(
+            f"layer={layer:3d}  median={statistics.median(timings['confirm', layer]):.6f} s"
+        )
 
 
 if __name__ == "__main__":

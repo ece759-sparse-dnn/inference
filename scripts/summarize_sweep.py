@@ -58,9 +58,11 @@ def main(path: str) -> int:
     if 1 in threads:
         table(
             "scaling: speedup over the same schedule at 1 thread",
-            lambda s, t: f"{median[(s, 1)] / median[(s, t)]:.2f}x"
-            if (s, 1) in median and (s, t) in median
-            else None,
+            lambda s, t: (
+                f"{median[(s, 1)] / median[(s, t)]:.2f}x"
+                if (s, 1) in median and (s, t) in median
+                else None
+            ),
         )
 
     if base is not None:
@@ -72,7 +74,9 @@ def main(path: str) -> int:
         )
         table(
             "parallel efficiency (speedup / threads)",
-            lambda s, t: f"{base / median[(s, t)] / t:.2f}" if (s, t) in median else None,
+            lambda s, t: (
+                f"{base / median[(s, t)] / t:.2f}" if (s, t) in median else None
+            ),
         )
 
     print("\nbest schedule per thread count")

@@ -1,0 +1,82 @@
+#!/bin/bash
+# CHTC job: build for this node's GPU, run unit tests, benchmark one size.
+#
+# Runs inside the sdnn.def container in the job's scratch directory; submitted
+# by scripts/chtc/submit.sh bench SIZE. Building here (not in a separate job)
+# keeps -march=native and the CUDA arch matched to the node that runs it.
+#
+# Usage: bench.sh SIZE OUT_TAR
+# Environment (set by bench.sub): DEPTHS, REPS, BACKENDS, SDNN_ARGS, SDNN_COMMIT
+#
+# run_one below is the only place that knows sdnn_run's command line; update
+# it when that CLI changes. SDNN_ARGS is appended verbatim to every run.
+set -euo pipefail
+
+size=${1:?usage: bench.sh SIZE OUT_TAR}
+out_tar=${2:?usage: bench.sh SIZE OUT_TAR}
+depths=${DEPTHS:-120}
+reps=${REPS:-3}
+backends=${BACKENDS:-cuda}
+read -ra sdnn_args <<< "${SDNN_ARGS:-}"
+cpus=${_CONDOR_REQUEST_CPUS:-$(nproc)}
+
+section() { printf '\n==== %s ====\n' "$*"; }
+
+scratch=$PWD
+results=$scratch/results
+mkdir -p "$results"
+
+# Always ship back whatever results exist, even if a step fails; HTCondor
+# holds the job if a listed output file is missing.
+trap 'tar -cf "$scratch/$out_tar" -C "$scratch" results' EXIT
+
+mkdir -p data
+tar -xf sdnn-bin-neuron*.tar -C data
+rm -f sdnn-bin-neuron*.tar
+tar -xf sdnn-*.tar
+rm -f sdnn-*.tar
+export SDNN_DATA_DIR=$scratch/data
+[[ -f $SDNN_DATA_DIR/bin/neuron$size/.done ]] || { echo "error: no dataset for $size" >&2; exit 1; }
+
+cd sdnn
+build=build/cuda-chtc
+bin=$build/apps/sdnn_run
+
+section "node"
+{
+  echo "host:    $(hostname)"
+  echo "commit:  ${SDNN_COMMIT:-unknown}"
+  echo "cpu:     $(lscpu | sed -n 's/^Model name: *//p')"
+  echo "cpus:    $cpus"
+  echo "gpu:     $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader)"
+  echo "size:    $size   depths: $depths   reps: $reps   backends: $backends"
+  echo "args:    ${sdnn_args[*]:-none}"
+} | tee "$results/node.txt"
+
+section "build"
+cmake --preset cuda-chtc -DCMAKE_CUDA_ARCHITECTURES=native
+cmake --build --preset cuda-chtc -j "$cpus"
+
+section "unit tests"
+"$build/tests/sdnn_tests" | tee "$results/tests.txt"
+
+# One benchmark run: run_one BACKEND DEPTH
+run_one() {
+  "$bin" --backend "$1" --size "$size" --layers "$2" \
+    --csv "$results/bench.csv" --phases "$results/phases.csv" \
+    "${sdnn_args[@]}"
+}
+
+section "benchmark"
+export OMP_NUM_THREADS=$cpus OMP_PROC_BIND=close OMP_PLACES=cores
+for backend in $backends; do
+  for depth in $depths; do
+    for r in $(seq "$reps"); do
+      echo "-- $backend layers=$depth rep=$r"
+      run_one "$backend" "$depth" | tail -1
+    done
+  done
+done
+
+section "done"
+echo "results: $results/bench.csv"

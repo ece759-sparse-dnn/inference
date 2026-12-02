@@ -2,8 +2,13 @@
 
 import argparse as ap
 import gzip
+import io
+import re
 import shutil
 import tarfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import BinaryIO
 
 import requests
 
@@ -87,6 +92,35 @@ def get_images(*, size: int) -> None:
     ):
         shutil.copyfileobj(src, dst)
     tmp.rename(dest)
+
+
+def stream_layers(*, size: int) -> Iterator[tuple[int, BinaryIO]]:
+    """Yield (layer number, TSV) pairs from the layers tarball."""
+    pattern = re.compile(rf"(?:.*/)?n{size}-l(\d+)\.tsv")
+    with (
+        fetch(layers_url(size=size)) as response,
+        tarfile.open(fileobj=response.raw, mode="r|gz") as tar,
+    ):
+        for member in tar:
+            if member.isfile() and (match := pattern.fullmatch(member.name)):
+                yield int(match.group(1)), io.BytesIO(tar.extractfile(member).read())
+
+
+@contextmanager
+def stream_images(*, size: int) -> Iterator[BinaryIO]:
+    """Decompressed MNIST TSV stream, open for the duration of the with-block."""
+    with (
+        fetch(images_url(size=size)) as response,
+        gzip.GzipFile(fileobj=response.raw) as src,
+    ):
+        yield src
+
+
+def stream_categories(*, size: int) -> Iterator[tuple[int, BinaryIO]]:
+    """Yield (depth, TSV) pairs for every depth. These files are small."""
+    for depth in constants.DEPTHS:
+        with fetch(categories_url(size=size, depth=depth)) as response:
+            yield depth, io.BytesIO(response.content)
 
 
 def download(config: ap.Namespace):

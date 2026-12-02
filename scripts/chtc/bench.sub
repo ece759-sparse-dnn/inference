@@ -1,0 +1,33 @@
+# Build on a GPU node, run unit tests, and benchmark one dataset size.
+# Submit with scripts/chtc/submit.sh bench SIZE, which sets the macros used here.
+
+container_image = osdf:///chtc$(staging)/$(sif)
+
+executable = scripts/chtc/bench.sh
+arguments  = $(size) $(out_tar)
+environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' SDNN_COMMIT=$(commit)"
+
+data_tar = sdnn-bin-neuron$(size)-v$(bin_version).tar
+out_tar  = results-$(size)-$(Cluster).$(Process).tar
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(code), osdf:///chtc$(staging)/$(data_tar)
+transfer_output_files   = $(out_tar)
+transfer_output_remaps  = "$(out_tar) = chtc-out/results/$(out_tar)"
+
++WantGPULab   = true
++GPUJobLength = "short"
+request_gpus  = 1
+# cuda-chtc targets sm_80 and newer
+gpus_minimum_capability = 8.0
+
+request_cpus   = $(cpus)
+request_memory = $(memory)
+request_disk   = $(disk)
+
+log    = chtc-out/logs/bench-$(size)-$(Cluster).log
+output = chtc-out/logs/bench-$(size)-$(Cluster).out
+error  = chtc-out/logs/bench-$(size)-$(Cluster).err
+
+queue

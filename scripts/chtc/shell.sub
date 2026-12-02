@@ -1,0 +1,25 @@
+# Interactive GPU job in the sdnn container, for debugging and trying out
+# sdnn_run options before writing them into a bench job. Submit with
+# scripts/chtc/submit.sh shell [SIZE], which sets the macros used here.
+# At the prompt:
+#   tar -xf sdnn-*.tar
+#   mkdir -p data && tar -xf sdnn-bin-neuron*.tar -C data   # if SIZE was given
+#   export SDNN_DATA_DIR=$PWD/data && cd sdnn
+
+container_image = osdf:///chtc$(staging)/$(sif)
+
+should_transfer_files = YES
+transfer_input_files  = $(inputs)
+
++WantGPULab   = true
++GPUJobLength = "short"
+request_gpus  = 1
+gpus_minimum_capability = 8.0
+
+request_cpus   = $(cpus)
+request_memory = $(memory)
+request_disk   = $(disk)
+
+log = chtc-out/logs/shell-$(Cluster).log
+
+queue
