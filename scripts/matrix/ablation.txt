@@ -1,0 +1,21 @@
+# F1: baseline + X and best - X for every optimization. Uncomment a line once
+# its option is implemented (set_option rejects it until then).
+sizes 1024 4096
+layers 120 480
+cuda
+cuda_compact8
+
+# baseline + X
+# cuda --set cuda.images_per_thread=4                       # A1
+# cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2
+# cuda --set cuda.setup=gpu                                 # B1
+# cuda_compact8 --set cuda.compact_every=8                  # C1
+# cuda_compact8 --set cuda.compact_on=gpu                   # C2
+
+# best - X (the cuda_best preset lands in F1)
+# cuda_best
+# cuda_best --set cuda.kernel=ell
+# cuda_best --set cuda.images_per_thread=1
+# cuda_best --set cuda.setup=host
+# cuda_best --set cuda.compact_every=0
+# cuda_best --set cuda.compact_on=host
