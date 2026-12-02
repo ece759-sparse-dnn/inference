@@ -154,7 +154,19 @@ labels a run with an option it ignored.
 
 | Key | Backends | Meaning |
 | --- | -------- | ------- |
+| `cuda.setup` | `cuda*` | `host` or `gpu`: where CSR is converted to dense images and ELL weights |
+| `cuda.batch` | `cuda*` | images per pass through all layers; 0 for all at once |
+| `cuda.stream_weights` | `cuda*` | `0` or `1`: copy layer weights while earlier layers run |
+| `cuda.kernel` | `cuda*` | `ell` or `tiled` (images staged in shared memory) |
+| `cuda.images_per_thread` | `cuda*` | images each thread computes (thread coarsening) |
 | `cuda.compact_after` | `cuda*` | compact active rows after layer K; 0 disables |
+| `cuda.compact_every` | `cuda*` | layers between later compactions; 0 compacts once |
+| `cuda.compact_on` | `cuda*` | `host` or `gpu`: where the compacted row list is built |
+
+Every key accepts its default (`host`, `0`, `ell`, `1`, ...). Values for
+optimizations that haven't landed yet parse but are rejected as not
+implemented (`require_implemented` in `src/config.cpp`), so no run is labeled
+with an option the backend ignored.
 
 The program loads `<data>/bin/neuron<size>`, benchmarks the backend's
 inference, and checks the active rows against the truth categories. One CSV
@@ -197,6 +209,62 @@ also loads the kernels, which lands in `layers`.
 ```
 
 `OMP_NUM_THREADS` should be set for OpenMP runs.
+
+## Benchmark matrix
+
+`scripts/bench_matrix.py` runs every configuration in one or more matrix
+files and collects `sdnn_run`'s CSVs in one directory;
+`scripts/summarize_matrix.py` turns that into tables. Both use only the
+Python standard library.
+
+A matrix file lists sizes, depths and configurations (a backend or preset,
+plus optional `--set` flags), one per line:
+
+```text
+sizes 1024 4096
+layers 120 480
+cuda
+cuda_compact8
+cuda --set cuda.compact_after=7
+```
+
+```bash
+python3 scripts/bench_matrix.py ./build/cuda-euler/apps/sdnn_run results/run1 \
+  scripts/matrix/smoke.txt [--warmup 1] [--repeat 5] [--rounds 1] [--sizes 1024]
+python3 scripts/summarize_matrix.py results/run1 [--baseline cuda]
+```
+
+| Matrix | Purpose |
+| ------ | ------- |
+| `scripts/matrix/smoke.txt` | seconds-long check that build, data and scripts work |
+| `scripts/matrix/baseline.txt` | `cuda` and `cuda_compact8` at every size × depth |
+| `scripts/matrix/ablation.txt` | baseline + X and best − X per optimization |
+
+Each configuration runs `--rounds` times in a shuffled order per round.
+Sizes without converted data are skipped. Failed runs (non-zero exit: wrong
+result, out of memory, rejected option) go to `failures.csv` and make the
+script exit 1. The summary prints, per dataset, median ms, edges/s, speedup
+over `--baseline`, speedup over the run's own preset (`cuda+cuda.X=Y` vs
+`cuda`), and median ms per phase. It also writes `summary.csv` and
+`phases_summary.csv`, and leaves out any configuration with a failing run.
+
+On Euler, `sbatch scripts/slurm/matrix.sbatch MATRIX...` runs a matrix and
+the summary on a GPU node (results in `results/<jobid>/`). On CHTC,
+`MATRIX="scripts/matrix/baseline.txt" scripts/chtc/submit.sh bench SIZE...`
+runs it at each size (results in `results/matrix/` in the job's tarball).
+
+### Profiling
+
+```bash
+sbatch scripts/slurm/profile.sbatch BACKEND SIZE LAYERS [--set KEY=VALUE]...
+```
+
+Runs Nsight Compute on one layer kernel (throughput, memory traffic, L2 hit
+rate, occupancy) and Nsight Systems on the whole run (timeline, kernel and
+copy summary), writing reports to `results/profile-<jobid>/`. `SKIP=N`
+chooses the layer `ncu` profiles (launch N+1, e.g. one after compaction);
+`TOOLS=ncu` or `TOOLS=nsys` runs only one profiler. Open the `.ncu-rep` and
+`.nsys-rep` files in the Nsight GUIs.
 
 ## Running on Euler (Slurm)
 
