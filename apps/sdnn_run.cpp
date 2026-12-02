@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
     }
     try {
       sdnn::set_option(options, key, value);
-    } catch (const std::invalid_argument &e) {
+    } catch (const std::logic_error &e) {
       std::cerr << "error: " << e.what() << '\n';
       usage(argv[0]);
     }
@@ -145,7 +145,8 @@ int main(int argc, char **argv) {
     const sdnn::Dataset dataset = sdnn::load_dataset(dir);
 
     const auto truth = dataset.categories.find(opts.layers);
-    if (truth == dataset.categories.end() || opts.layers > dataset.layers.num_layers) {
+    if (truth == dataset.categories.end() ||
+        opts.layers > dataset.layers.num_layers) {
       throw std::runtime_error("no truth categories for " +
                                std::to_string(opts.layers) + " layers");
     }
