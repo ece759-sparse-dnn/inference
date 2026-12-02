@@ -8,6 +8,9 @@
 
 namespace sdnn::cuda {
 
+/// Threads per block for every kernel launch
+inline constexpr unsigned kBlockSize = 256;
+
 /**
  * Computes activations for a single layer.
  *
