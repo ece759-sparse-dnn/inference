@@ -5,6 +5,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sdnn/backend.hpp"
@@ -108,6 +109,56 @@ TEST(SetOption, MalformedValueThrows) {
                std::invalid_argument);
   EXPECT_THROW(sdnn::set_option(options, "cuda.compact_after", ""),
                std::invalid_argument);
+}
+
+TEST(SetOption, OutOfRangeIntegerThrows) {
+  sdnn::InferOptions options;
+  EXPECT_THROW(sdnn::set_option(options, "cuda.compact_after", "-1"),
+               std::invalid_argument);
+  EXPECT_THROW(sdnn::set_option(options, "cuda.images_per_thread", "0"),
+               std::invalid_argument);
+  EXPECT_THROW(sdnn::set_option(options, "cuda.batch", "-1"),
+               std::invalid_argument);
+}
+
+TEST(SetOption, MalformedEnumThrows) {
+  sdnn::InferOptions options;
+  EXPECT_THROW(sdnn::set_option(options, "cuda.setup", "cpu"),
+               std::invalid_argument);
+  EXPECT_THROW(sdnn::set_option(options, "cuda.kernel", ""),
+               std::invalid_argument);
+  EXPECT_THROW(sdnn::set_option(options, "cuda.stream_weights", "yes"),
+               std::invalid_argument);
+}
+
+// Every key accepts its default value, so sweeps can spell out the baseline.
+TEST(SetOption, DefaultsAreAccepted) {
+  sdnn::InferOptions options;
+  sdnn::set_option(options, "cuda.setup", "host");
+  sdnn::set_option(options, "cuda.batch", "0");
+  sdnn::set_option(options, "cuda.stream_weights", "off");
+  sdnn::set_option(options, "cuda.kernel", "ell");
+  sdnn::set_option(options, "cuda.images_per_thread", "1");
+  sdnn::set_option(options, "cuda.compact_every", "0");
+  sdnn::set_option(options, "cuda.compact_on", "host");
+  EXPECT_EQ(options.cuda.setup, sdnn::Where::host);
+  EXPECT_EQ(options.cuda.kernel, sdnn::CudaKernel::ell);
+  EXPECT_FALSE(options.cuda.stream_weights);
+}
+
+// Remove a key from this list when its optimization lands.
+TEST(SetOption, PendingOptimizationsAreRejected) {
+  const std::pair<const char *, const char *> pending[] = {
+      {"cuda.setup", "gpu"},           {"cuda.batch", "4096"},
+      {"cuda.stream_weights", "1"},    {"cuda.kernel", "tiled"},
+      {"cuda.images_per_thread", "4"}, {"cuda.compact_every", "8"},
+      {"cuda.compact_on", "gpu"},
+  };
+  for (const auto &[key, value] : pending) {
+    sdnn::InferOptions options;
+    EXPECT_THROW(sdnn::set_option(options, key, value), sdnn::not_implemented)
+        << key << '=' << value;
+  }
 }
 
 TEST(Accepts, MatchesOptionGroup) {
