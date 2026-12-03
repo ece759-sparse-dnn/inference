@@ -51,6 +51,15 @@ Where parse_where(std::string_view key, std::string_view value) {
   malformed(key, "host|gpu", value);
 }
 
+/// "1|2|4|8", from `kImagesPerThread`
+std::string images_per_thread_choices() {
+  std::string choices;
+  for (const int k : kImagesPerThread) {
+    choices += (choices.empty() ? "" : "|") + std::to_string(k);
+  }
+  return choices;
+}
+
 CudaKernel parse_kernel(std::string_view key, std::string_view value) {
   if (value == "ell") {
     return CudaKernel::ell;
@@ -91,9 +100,8 @@ void set_option(InferOptions &options, std::string_view key,
     cuda.kernel = parse_kernel(key, value);
   } else if (key == "cuda.images_per_thread") {
     cuda.images_per_thread = parse_int(key, value, 1);
-    if (const int k = cuda.images_per_thread;
-        k != 1 && k != 2 && k != 4 && k != 8) {
-      malformed(key, "1|2|4|8", value);
+    if (!supported_images_per_thread(cuda.images_per_thread)) {
+      malformed(key, images_per_thread_choices(), value);
     }
   } else if (key == "cuda.compact_after") {
     cuda.compact_after = parse_int(key, value, 0);
@@ -109,6 +117,29 @@ void set_option(InferOptions &options, std::string_view key,
     throw std::invalid_argument("unknown option '" + std::string(key) + "'");
   }
   require_implemented(cuda, key, value);
+}
+
+void validate(const CudaOptions &cuda, int layers) {
+  const auto fail = [](const std::string &rule) {
+    throw std::invalid_argument(rule);
+  };
+  if (cuda.batch < 0) {
+    fail("batch must not be negative");
+  }
+  if (!supported_images_per_thread(cuda.images_per_thread)) {
+    fail("images_per_thread must be one of " + images_per_thread_choices());
+  }
+  if (cuda.compact_after < 0 ||
+      (cuda.compact_after > 0 && cuda.compact_after >= layers)) {
+    fail("compaction must precede the final layer");
+  }
+  if (cuda.compact_every < 0 ||
+      (cuda.compact_every > 0 && cuda.compact_after == 0)) {
+    fail("compact_every needs compact_after");
+  }
+  if (cuda.dedup_every < 0) {
+    fail("dedup_every must not be negative");
+  }
 }
 
 } // namespace sdnn
