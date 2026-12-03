@@ -456,6 +456,11 @@ TEST(SyntheticNetworks, CudaBatchingMatchesReference) {
   // 61 images leave a partial last batch for every batch size but 1 and 61.
   // The two copies of the 256-image case put equal rows in different batches,
   // so each batch's dedup sees only some of them.
+  //
+  // One RowCompactor serves every batch, so each batch compacts or dedups
+  // its own rows after earlier batches did the same: anything `reset` failed
+  // to clear (the image-to-row map, the pending row list) maps a later
+  // batch's images wrong. Every policy runs on both paths for that reason.
   const RandomCase odd{"n100_odd_images", 100, 4, 12, 61, 30, 25, -1.0f, 3.0f,
                        7};
   const sdnn::Dataset datasets[] = {
@@ -466,7 +471,11 @@ TEST(SyntheticNetworks, CudaBatchingMatchesReference) {
       {0, 0, 0, sdnn::Where::host},
       {2, 3, 0, sdnn::Where::host},
       {2, 3, 0, sdnn::Where::gpu},
-      {0, 0, 1, sdnn::Where::gpu}};
+      {0, 0, 1, sdnn::Where::host},
+      {0, 0, 1, sdnn::Where::gpu},
+      // compaction, then dedup at later layers
+      {3, 0, 2, sdnn::Where::host},
+      {4, 4, 2, sdnn::Where::gpu}};
   for (const auto &d : datasets) {
     const auto expected = reference(d).active;
     const int layers_max = static_cast<int>(expected.size()) - 1;
