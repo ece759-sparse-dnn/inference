@@ -37,6 +37,14 @@ struct MaxOp {
   }
 };
 
+/// The summed element sizes of the `DeviceBuffer` types `Buffers`. Defined
+/// outside `RowCompactor`: a constexpr call inside the class body can't use a
+/// member function defined later in it.
+template <typename... Buffers>
+constexpr auto element_bytes() -> std::size_t {
+  return (sizeof(typename Buffers::value_type) + ...);
+}
+
 } // namespace detail
 
 /**
@@ -90,16 +98,16 @@ public:
    */
   static constexpr auto bytes_per_row(Where where) -> std::size_t {
     // Every buffer of `capacity_` or `gpu_rows_` elements must be listed.
-    constexpr auto both =
-        element_bytes<decltype(active_), decltype(hashes_),
-                      decltype(candidates_), decltype(equal_),
-                      decltype(keep_)>();
-    constexpr auto gpu =
-        element_bytes<decltype(sorted_hashes_), decltype(iota_),
-                      decltype(sorted_rows_), decltype(run_start_),
-                      decltype(run_first_), decltype(heads_),
-                      decltype(position_), decltype(remap_),
-                      decltype(device_row_of_image_)>() +
+    const auto both =
+        detail::element_bytes<decltype(active_), decltype(hashes_),
+                              decltype(candidates_), decltype(equal_),
+                              decltype(keep_)>();
+    const auto gpu =
+        detail::element_bytes<decltype(sorted_hashes_), decltype(iota_),
+                              decltype(sorted_rows_), decltype(run_start_),
+                              decltype(run_first_), decltype(heads_),
+                              decltype(position_), decltype(remap_),
+                              decltype(device_row_of_image_)>() +
         sizeof(decltype(hashes_)::value_type) +
         sizeof(decltype(iota_)::value_type);
     return where == Where::gpu ? both + gpu : both;
@@ -251,12 +259,6 @@ private:
     std::vector<std::int32_t> row_of_image(static_cast<std::size_t>(images_));
     device_row_of_image_.download_prefix(row_of_image);
     return row_of_image;
-  }
-
-  /// The summed element sizes of the `DeviceBuffer` types `Buffers`
-  template <typename... Buffers>
-  static constexpr auto element_bytes() -> std::size_t {
-    return (sizeof(typename Buffers::value_type) + ...);
   }
 
   auto download_active(std::int32_t rows) -> std::vector<std::int32_t> {
