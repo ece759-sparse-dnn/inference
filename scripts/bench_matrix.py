@@ -21,10 +21,18 @@ Sizes without a converted dataset are skipped. A run that fails (exit status
 not 0, e.g. out of memory or a wrong result) is recorded in OUT/failures.csv
 and makes this script exit 1 at the end.
 
+With --compare-to OTHER_SDNN_RUN (e.g. built from an older commit), every
+configuration also runs with that binary, shuffled into the same order, and
+its results go to OUT/compare/. Both builds then share the node, the GPU and
+any drift, so `summarize_matrix.py OUT --compare OUT/compare` shows what the
+code change alone did. Its failures go to OUT/compare/failures.csv but don't
+change the exit status: an older build rejecting a newer option is expected.
+
 Uses only the standard library so it runs on a bare cluster python3.
 
 Usage: bench_matrix.py SDNN_RUN OUT MATRIX... [--warmup N] [--repeat N]
-                       [--rounds N] [--seed N] [--sizes N...] [--dry-run]
+                       [--rounds N] [--seed N] [--sizes N...]
+                       [--compare-to OTHER_SDNN_RUN] [--dry-run]
 """
 
 import argparse
@@ -94,6 +102,9 @@ def describe_node(binary, args):
         f"dirty:   {dirty}",
         f"gpu:     {run(['nvidia-smi', '--query-gpu=name,memory.total,driver_version', '--format=csv,noheader'])}",
         f"binary:  {binary}",
+        *([f"compare: {args.compare_to} "
+           f"(commit {os.environ.get('COMPARE_COMMIT') or 'unknown'})"]
+          if args.compare_to else []),
         f"data:    {data_dir()}",
         f"command: {shlex.join(sys.argv)}",
         f"warmup:  {args.warmup}   repeat: {args.repeat}   rounds: {args.rounds}   seed: {args.seed}",
@@ -117,6 +128,9 @@ def main():
                         help="shuffle seed (default 759)")
     parser.add_argument("--sizes", type=int, nargs="+",
                         help="only run these sizes (e.g. the ones this node can hold)")
+    parser.add_argument("--compare-to", metavar="OTHER_SDNN_RUN",
+                        help="also run every configuration with this sdnn_run, "
+                             "interleaved; results in OUT/compare/")
     parser.add_argument("--dry-run", action="store_true",
                         help="print the commands without running them")
     args = parser.parse_args()
@@ -134,8 +148,14 @@ def main():
     if not entries:
         sys.exit("nothing to run")
 
+    # (name, sdnn_run, results directory) per build
+    builds = [("", args.binary, args.out)]
+    if args.compare_to:
+        builds.append(("compare", args.compare_to, args.out / "compare"))
+
     if not args.dry_run:
-        args.out.mkdir(parents=True, exist_ok=True)
+        for _, _, out in builds:
+            out.mkdir(parents=True, exist_ok=True)
         (args.out / "node.txt").write_text(describe_node(args.binary, args))
         for matrix in args.matrix:
             (args.out / Path(matrix).name).write_text(Path(matrix).read_text())
@@ -146,20 +166,23 @@ def main():
     env.setdefault("OMP_NUM_THREADS", "1")
 
     rng = random.Random(args.seed)
-    failures = []
-    total = len(entries) * args.rounds
+    failures = {out: [] for _, _, out in builds}
+    runs = [(build, *entry) for build in builds for entry in entries]
+    total = len(runs) * args.rounds
     done = 0
     for round_ in range(1, args.rounds + 1):
-        order = entries[:]
+        order = runs[:]
         rng.shuffle(order)
-        for config, size, layers in order:
+        for (name, binary, out), config, size, layers in order:
             done += 1
-            cmd = [args.binary, "--backend", config[0], *config[1:],
+            cmd = [binary, "--backend", config[0], *config[1:],
                    "--size", str(size), "--layers", str(layers),
                    "--warmup", str(args.warmup), "--repeat", str(args.repeat),
-                   "--csv", str(args.out / "runs.csv"),
-                   "--phases", str(args.out / "phases.csv")]
-            print(f"[{done}/{total}] round {round_}: {shlex.join(cmd)}", flush=True)
+                   "--csv", str(out / "runs.csv"),
+                   "--phases", str(out / "phases.csv")]
+            tag = f" [{name}]" if name else ""
+            print(f"[{done}/{total}] round {round_}{tag}: {shlex.join(cmd)}",
+                  flush=True)
             if args.dry_run:
                 continue
             result = subprocess.run(cmd, env=env, capture_output=True, text=True)
@@ -174,19 +197,22 @@ def main():
             errors = [line for line in lines if line.startswith("error:")]
             detail = (errors or lines or [""])[-1]
             print(f"  FAILED ({reason}): {detail}", file=sys.stderr, flush=True)
-            failures.append({"round": round_, "config": shlex.join(config),
+            failures[out].append({"round": round_, "config": shlex.join(config),
                              "neurons": size, "layers": layers,
                              "status": result.returncode, "reason": reason,
                              "detail": detail})
 
-    if failures:
-        with open(args.out / "failures.csv", "a", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=failures[0])
+    for out, rows in failures.items():
+        if not rows:
+            continue
+        with open(out / "failures.csv", "a", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=rows[0])
             if f.tell() == 0:
                 writer.writeheader()
-            writer.writerows(failures)
-        print(f"\n{len(failures)} run(s) failed; see {args.out / 'failures.csv'}",
+            writer.writerows(rows)
+        print(f"\n{len(rows)} run(s) failed; see {out / 'failures.csv'}",
               file=sys.stderr)
+    if failures[args.out]:
         return 1
     if not args.dry_run:
         print(f"\nresults: {args.out}")

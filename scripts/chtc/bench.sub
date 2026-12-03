@@ -5,14 +5,15 @@ container_image = osdf:///chtc$(staging)/$(sif)
 
 executable = scripts/chtc/bench.sh
 arguments  = $(size) $(out_tar)
-environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' MATRIX='$(matrix)' SDNN_COMMIT=$(commit)"
+environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' MATRIX='$(matrix)' SDNN_COMMIT=$(commit) COMPARE_COMMIT=$(compare_commit)"
 
 data_tar = sdnn-bin-neuron$(size)-v$(bin_version).tar
 out_tar  = results-$(size)-$(Cluster).$(Process).tar
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = $(code), osdf:///chtc$(staging)/$(data_tar)
+# compare_input is ", chtc-out/src/compare-REV.tar" with COMPARE=REV, else empty
+transfer_input_files    = $(code), osdf:///chtc$(staging)/$(data_tar)$(compare_input)
 transfer_output_files   = $(out_tar)
 transfer_output_remaps  = "$(out_tar) = chtc-out/results/$(out_tar)"
 

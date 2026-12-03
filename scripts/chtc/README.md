@@ -47,9 +47,12 @@ Set these as environment variables when calling `submit.sh bench`:
 | `BACKENDS` | `cuda` | `sdnn_run --backend` values |
 | `CPUS` | `8` | requested CPUs, also `OMP_NUM_THREADS` |
 | `SDNN_ARGS` | — | extra `sdnn_run` flags, appended verbatim (no single quotes) |
+| `MATRIX` | — | matrix files to run instead of `BACKENDS` × `DEPTHS` (see the main README) |
+| `COMPARE` | — | with `MATRIX`: also build this git revision and run both builds interleaved in the same job, e.g. `origin/main` |
 
 ```bash
 DEPTHS=1920 SDNN_ARGS="--set KEY=VALUE --warmup 1" scripts/chtc/submit.sh bench 65536
+COMPARE=origin/main MATRIX=scripts/matrix/smoke.txt scripts/chtc/submit.sh bench 1024   # this commit vs main, one GPU
 scripts/chtc/submit.sh bench 4096 -- -a 'gpus_minimum_capability = 9.0'   # raw condor_submit args
 ```
 
