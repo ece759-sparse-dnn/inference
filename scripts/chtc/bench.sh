@@ -65,6 +65,8 @@ section "node"
   echo "cpu:     $(lscpu | sed -n 's/^Model name: *//p')"
   echo "cpus:    $cpus"
   echo "gpu:     $(gpu_info)"
+  # The image's CUDA; the gpu line's driver must support at least this
+  echo "cuda:    $(nvcc --version | sed -n 's/^Cuda compilation tools, //p')"
   echo "size:    $size   depths: $depths   reps: $reps   backends: $backends"
   echo "args:    ${sdnn_args[*]:-none}"
 } | tee "$results/node.txt"
