@@ -11,6 +11,10 @@
 # run at SIZE instead of the BACKENDS x DEPTHS loop; results go to
 # results/matrix/ (SDNN_ARGS doesn't apply; --set flags go in the matrix files)
 #
+# If a compare-*.tar was transferred (submit.sh COMPARE=REV), it is built too
+# and the matrix runs with both builds interleaved on this GPU; results/matrix/
+# summary.txt then ends with a then-vs-now table. COMPARE_COMMIT names it.
+#
 # run_one below is the only place that knows sdnn_run's command line; update
 # it when that CLI changes. SDNN_ARGS is appended verbatim to every run.
 set -euo pipefail
@@ -38,6 +42,12 @@ tar -xf sdnn-bin-neuron*.tar -C data
 rm -f sdnn-bin-neuron*.tar
 tar -xf sdnn-*.tar
 rm -f sdnn-*.tar
+compare=
+if compgen -G 'compare-*.tar' > /dev/null; then
+  tar -xf compare-*.tar  # unpacks to compare/
+  rm -f compare-*.tar
+  compare=$scratch/compare
+fi
 export SDNN_DATA_DIR=$scratch/data
 [[ -f $SDNN_DATA_DIR/bin/neuron$size/.done ]] || { echo "error: no dataset for $size" >&2; exit 1; }
 
@@ -69,11 +79,23 @@ section "node"
   echo "cuda:    $(nvcc --version | sed -n 's/^Cuda compilation tools, //p')"
   echo "size:    $size   depths: $depths   reps: $reps   backends: $backends"
   echo "args:    ${sdnn_args[*]:-none}"
+  echo "compare: ${COMPARE_COMMIT:-none}"
 } | tee "$results/node.txt"
 
 section "build"
 cmake --preset cuda-chtc -DCMAKE_CUDA_ARCHITECTURES=native
 cmake --build --preset cuda-chtc -j "$cpus"
+
+compare_args=()
+summary_args=()
+if [[ -n $compare ]]; then
+  section "build compare (${COMPARE_COMMIT:-unknown})"
+  (cd "$compare" &&
+    cmake --preset cuda-chtc -DCMAKE_CUDA_ARCHITECTURES=native &&
+    cmake --build --preset cuda-chtc -j "$cpus")
+  compare_args=(--compare-to "$compare/$bin")
+  summary_args=(--compare "$results/matrix/compare")
+fi
 
 section "unit tests"
 "$build/tests/sdnn_tests" | tee "$results/tests.txt"
@@ -93,8 +115,9 @@ if [[ -n ${MATRIX:-} ]]; then
   status=0
   # shellcheck disable=SC2086  # MATRIX is a space-separated list of files
   "$py" scripts/bench_matrix.py "$bin" "$results/matrix" $MATRIX --sizes "$size" \
-    --warmup "${WARMUP:-1}" --repeat "${REPEAT:-5}" || status=$?
-  "$py" scripts/summarize_matrix.py "$results/matrix" 2>&1 | tee "$results/matrix/summary.txt" || status=1
+    --warmup "${WARMUP:-1}" --repeat "${REPEAT:-5}" "${compare_args[@]}" || status=$?
+  "$py" scripts/summarize_matrix.py "$results/matrix" "${summary_args[@]}" 2>&1 |
+    tee "$results/matrix/summary.txt" || status=1
   exit "$status"
 fi
 

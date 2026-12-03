@@ -320,6 +320,24 @@ the summary on a GPU node (results in `results/<jobid>/`). On CHTC,
 `MATRIX="scripts/matrix/baseline.txt" scripts/chtc/submit.sh bench SIZE...`
 runs it at each size (results in `results/matrix/` in the job's tarball).
 
+### Comparing two commits
+
+To check that a change didn't slow anything down (or to measure what it
+sped up), run the same matrix with the old and the new build in one job:
+both share the GPU and any drift, so the difference is the code.
+
+```bash
+COMPARE=origin/main MATRIX=scripts/matrix/smoke.txt scripts/chtc/submit.sh bench 1024
+```
+
+The job builds the committed `HEAD` and `COMPARE` (any git revision),
+interleaves their runs, and ends `results/matrix/summary.txt` with a table of
+each configuration's median total and phases, then vs now, plus
+`compare.csv`. Old builds that reject a newer option are listed as not
+compared, without failing the job. Locally or on Euler, the same thing is
+`bench_matrix.py NEW_SDNN_RUN OUT MATRIX... --compare-to OLD_SDNN_RUN`
+followed by `summarize_matrix.py OUT --compare OUT/compare`.
+
 ### Profiling
 
 ```bash
