@@ -9,6 +9,7 @@ target_sources(sdnn
     dense.cpp
     npy.cpp
     openmp.cpp
+    row_groups.cpp
     serial.cpp
     version.cpp
     ell.cpp
@@ -23,6 +24,7 @@ target_sources(sdnn
       ${PROJECT_SOURCE_DIR}/include/sdnn/dense.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/npy.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/phases.hpp
+      ${PROJECT_SOURCE_DIR}/include/sdnn/row_groups.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/util.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/version.hpp
       ${PROJECT_SOURCE_DIR}/include/sdnn/ell.hpp

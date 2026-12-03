@@ -14,6 +14,7 @@ add_executable(sdnn_tests
   test_ell.cpp
   test_synthetic.cpp
   test_phases.cpp
+  test_row_groups.cpp
 )
 target_link_libraries(sdnn_tests PRIVATE sdnn GTest::gtest_main)
 target_compile_definitions(sdnn_tests PRIVATE

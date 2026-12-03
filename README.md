@@ -125,6 +125,41 @@ fastest five alongside layers 8 and 10 and the uncompressed baseline in balanced
 order. In Euler job 128922 on one RTX 4000 SFF Ada, confirmation medians were
 324.0 ms at layer 7, 324.4 ms at layer 8 and 1,440.9 ms without compaction.
 
+`cuda.compact_every=N` compacts again every N layers after the first
+compaction. `cuda.compact_on=gpu` builds the row list on the GPU with CUB, so
+each step only copies back the new row count.
+
+Compaction and dedup don't move rows themselves: the layer before records
+which rows are nonzero (and, for dedup, their hashes), and the layer after
+reads the kept rows in place and writes them packed.
+
+## CUDA row deduplication
+
+`cuda.dedup_every=K` deduplicates rows every K layers: all-zero rows are
+dropped and bitwise-identical rows are merged, so later layers compute each
+distinct row once. Rows are grouped by hash and compared bit for bit, so the
+result is exact. With `cuda.dedup_backoff=1` the interval doubles while
+nothing is merged and dedup stops at one row; `cuda_dedup_auto` uses K = 1
+with backoff.
+
+On the official 1024 and 4096 networks the surviving images become identical
+by about layer 30, so later layers compute a single row.
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda_dedup_auto --size 1024 --layers 120
+```
+
+## CUDA thread coarsening
+
+`cuda.images_per_thread=K` (1, 2, 4 or 8) makes each thread compute one
+neuron for K images, reusing each loaded weight K times. Results are bitwise
+identical for every K. Presets: `cuda_coarse` (K = 4) and `cuda_coarse_dedup`
+(K = 8 with `cuda_dedup_auto` and `compact_on=gpu`).
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda --set cuda.images_per_thread=8
+```
+
 ## Running
 
 ```bash
@@ -158,10 +193,12 @@ labels a run with an option it ignored.
 | `cuda.batch` | `cuda*` | images per pass through all layers; 0 for all at once |
 | `cuda.stream_weights` | `cuda*` | `0` or `1`: copy layer weights while earlier layers run |
 | `cuda.kernel` | `cuda*` | `ell` or `tiled` (images staged in shared memory) |
-| `cuda.images_per_thread` | `cuda*` | images each thread computes (thread coarsening) |
+| `cuda.images_per_thread` | `cuda*` | images each thread computes (thread coarsening): 1, 2, 4 or 8 |
 | `cuda.compact_after` | `cuda*` | compact active rows after layer K; 0 disables |
 | `cuda.compact_every` | `cuda*` | layers between later compactions; 0 compacts once |
 | `cuda.compact_on` | `cuda*` | `host` or `gpu`: where the compacted row list is built |
+| `cuda.dedup_every` | `cuda*` | merge identical rows every K layers; 0 disables |
+| `cuda.dedup_backoff` | `cuda*` | `0` or `1`: adapt the dedup interval |
 
 Every key accepts its default (`host`, `0`, `ell`, `1`, ...). Values for
 optimizations that haven't landed yet parse but are rejected as not
@@ -196,7 +233,8 @@ records nothing still gets its `total` rows.
 
 The CUDA backends record `init` (CUDA context creation), `convert` (CSR to
 ELL and dense on the CPU), `upload` (`cudaMalloc` and host-to-device copies),
-`layers` (the layer kernels), `compact` (only with `cuda.compact_after`) and
+`layers` (the layer kernels), `compact` (only with `cuda.compact_after`),
+`dedup` (only with `cuda.dedup_every`) and
 `result` (finding the active rows and copying them back). Everything after
 `init` is timed with CUDA events (`src/cuda/phase_timeline.cuh`), since kernel
 launches return before the kernels run. Use `--warmup 1` for steady-state
@@ -410,4 +448,7 @@ share its code, tests and benchmark path.
 4. Branch on the option in host code. If it changes what a kernel does, make
    the variant a template parameter of the kernel in `src/cuda/kernels.cu` and
    pick the instantiation on the host, so inner loops carry no runtime
-   branches.
+   branches. Launch template kernels from `kernels.cu` (see
+   `launch_ell_relu`); nvcc can't launch them from another file.
+5. A new layer kernel must support `launch_ell_relu`'s input row map and
+   `RowSummary`, or compaction and dedup won't work with it.

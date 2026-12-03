@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sdnn/backend.hpp"
@@ -100,6 +101,35 @@ TEST(Phases, CudaRecordsEachPhaseWithoutChangingTheResult) {
     EXPECT_EQ(names(times), expected);
     for (const auto &phase : times.phases) {
       EXPECT_GE(phase.ms, 0.0) << phase.name;
+    }
+  }
+}
+
+TEST(Phases, CudaRecordsDedupWithoutChangingTheResult) {
+  const auto d = ring_dataset();
+  // (compact_after, dedup_every); a compaction at a dedup layer is skipped.
+  for (const auto [compact_after, dedup_every] :
+       {std::pair{0, 1}, std::pair{1, 2}, std::pair{2, 2}}) {
+    for (const auto where : {sdnn::Where::host, sdnn::Where::gpu}) {
+      SCOPED_TRACE("compact_after = " + std::to_string(compact_after) +
+                   ", dedup_every = " + std::to_string(dedup_every) +
+                   (where == sdnn::Where::gpu ? ", gpu" : ", host"));
+      sdnn::PhaseTimes times;
+      sdnn::InferOptions options;
+      options.cuda.compact_after = compact_after;
+      options.cuda.compact_on = where;
+      options.cuda.dedup_every = dedup_every;
+      options.phases = &times;
+
+      EXPECT_EQ(sdnn::infer_cuda(d, 3, options), (Rows{2}));
+
+      std::vector<std::string> expected{"init", "convert", "upload", "layers"};
+      if (compact_after == 1) {
+        expected.push_back("compact");
+      }
+      expected.push_back("dedup");
+      expected.push_back("result");
+      EXPECT_EQ(names(times), expected);
     }
   }
 }

@@ -45,6 +45,12 @@ struct CudaOptions {
 
   /// Where the compacted row list is built
   Where compact_on = Where::host;
+
+  /// Layers between row deduplications, 0 if disabled
+  int dedup_every = 0;
+
+  /// Whether the dedup interval adapts to how many rows are merged
+  bool dedup_backoff = false;
 };
 
 struct PhaseTimes; // sdnn/phases.hpp

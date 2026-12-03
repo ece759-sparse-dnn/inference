@@ -82,6 +82,36 @@ public:
                      cudaMemcpyDeviceToHost));
   }
 
+  /**
+   * Loads `data` into the first `data.size()` elements.
+   *
+   * @throws if `data` is larger than the buffer or the copy fails
+   */
+  auto upload_prefix(std::span<const T> data) -> void {
+    if (data.size() > size_) {
+      throw std::invalid_argument("upload larger than buffer");
+    }
+    if (!data.empty()) {
+      check(cudaMemcpy(dev_ptr_, data.data(), sizeof(T) * data.size(),
+                       cudaMemcpyHostToDevice));
+    }
+  }
+
+  /**
+   * Copies the first `data.size()` elements to `data`.
+   *
+   * @throws if `data` is larger than the buffer or the copy fails
+   */
+  auto download_prefix(std::span<T> data) const -> void {
+    if (data.size() > size_) {
+      throw std::invalid_argument("download larger than buffer");
+    }
+    if (!data.empty()) {
+      check(cudaMemcpy(data.data(), dev_ptr_, sizeof(T) * data.size(),
+                       cudaMemcpyDeviceToHost));
+    }
+  }
+
   auto data() -> T * { return dev_ptr_; }
   auto data() const -> const T * { return dev_ptr_; }
 

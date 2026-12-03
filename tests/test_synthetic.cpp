@@ -309,6 +309,27 @@ std::string backend_name(const sdnn::Backend &backend) {
   return std::string(backend.name);
 }
 
+// `d` with its images repeated `copies` times.
+sdnn::Dataset with_repeated_images(sdnn::Dataset d, int copies) {
+  const auto original = d.images;
+  for (int c = 1; c < copies; ++c) {
+    for (std::int32_t r = 0; r < original.rows; ++r) {
+      for (auto p = original.indptr[r]; p < original.indptr[r + 1]; ++p) {
+        d.images.indices.push_back(original.indices[p]);
+        d.images.values.push_back(original.values[p]);
+      }
+      d.images.indptr.push_back(
+          static_cast<std::int32_t>(d.images.values.size()));
+    }
+  }
+  d.images.rows = original.rows * copies;
+  return d;
+}
+
+// All weights +1 and a small ymax, so distinct rows saturate to identical.
+const RandomCase kSaturating{
+    "n64_saturating", 64, 4, 16, 256, 30, 0, -1.0f, 3.0f, 21};
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -372,6 +393,54 @@ TEST(SyntheticNetworks, CudaRejectsIrregularColumns) {
   const auto d = make_dataset(-0.5f, 32.0f, images, {w});
   EXPECT_THROW(sdnn::infer_cuda(d, 1, {}), std::invalid_argument);
 }
+
+TEST(SyntheticNetworks, CudaCoarseningMatchesReferenceForEveryK) {
+  // 61 images leave a partial group for every K > 1.
+  const RandomCase c{"n100_odd_images", 100, 4, 12, 61, 30, 25, -1.0f, 3.0f, 7};
+  const auto d = random_regular(c);
+  const auto expected = reference(d).active;
+  // (compact_after, compact_every, dedup_every, compact_on)
+  const std::tuple<int, int, int, sdnn::Where> rows_policies[] = {
+      {0, 0, 0, sdnn::Where::host},
+      {3, 0, 0, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::host},
+      {0, 0, 2, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::gpu},
+      {0, 0, 1, sdnn::Where::gpu},
+      {3, 0, 2, sdnn::Where::gpu},
+      // compaction and dedup at the same layer
+      {4, 0, 2, sdnn::Where::host},
+      {4, 4, 2, sdnn::Where::gpu}};
+  for (const int k : {1, 2, 4, 8}) {
+    for (const auto [after, every, dedup, where] : rows_policies) {
+      SCOPED_TRACE("K = " + std::to_string(k) +
+                   ", compact_after = " + std::to_string(after) +
+                   ", compact_every = " + std::to_string(every) +
+                   ", dedup_every = " + std::to_string(dedup) +
+                   (where == sdnn::Where::gpu ? ", compact_on = gpu" : ""));
+      sdnn::InferOptions options;
+      options.cuda.images_per_thread = k;
+      options.cuda.compact_after = after;
+      options.cuda.compact_every = every;
+      options.cuda.compact_on = where;
+      options.cuda.dedup_every = dedup;
+      for (int layers = 0; layers <= c.layers; ++layers) {
+        if (after > 0 && after >= layers) {
+          continue;
+        }
+        EXPECT_EQ(sdnn::infer_cuda(d, layers, options), expected[layers])
+            << "layers = " << layers;
+      }
+    }
+  }
+
+  for (const int bad : {0, 3, 16}) {
+    sdnn::InferOptions options;
+    options.cuda.images_per_thread = bad;
+    EXPECT_THROW(sdnn::infer_cuda(d, 1, options), std::invalid_argument)
+        << "images_per_thread = " << bad;
+  }
+}
 #endif
 
 // ---------------------------------------------------------------------------
@@ -392,6 +461,17 @@ TEST_P(SyntheticBackend, RingNetwork) {
 
 TEST_P(SyntheticBackend, AllImagesDie) {
   expect_all_depths(GetParam(), ring_network(-100.0f), {{0, 2}, {}, {}});
+}
+
+TEST_P(SyntheticBackend, RepeatedImages) {
+  // Every copy of a merged image must still be reported.
+  const auto d = with_repeated_images(random_regular(kRandomCases[0]), 3);
+  expect_all_depths(GetParam(), d, reference(d).active);
+}
+
+TEST_P(SyntheticBackend, SaturatingRowsConverge) {
+  const auto d = with_repeated_images(random_regular(kSaturating), 2);
+  expect_all_depths(GetParam(), d, reference(d).active);
 }
 
 TEST_P(SyntheticBackend, NoPixelsNeverActive) {
