@@ -21,6 +21,8 @@ namespace sdnn::cuda {
  */
 template <typename T> class DeviceBuffer {
 public:
+  using value_type = T;
+
   /**
    * Creates a `DeviceBuffer` that can store `size` elements.
    *
