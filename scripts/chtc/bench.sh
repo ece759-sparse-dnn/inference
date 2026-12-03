@@ -45,13 +45,26 @@ cd sdnn
 build=build/cuda-chtc
 bin=$build/apps/sdnn_run
 
+# GPU name and driver. Some nodes don't bind nvidia-smi into the container;
+# then read them from the machine ad HTCondor gives every job.
+gpu_info() {
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+  elif [[ -r ${_CONDOR_MACHINE_AD:-} ]]; then
+    sed -nE 's/^GPUs_(DeviceName|GlobalMemoryMb|DriverVersion) = //p' "$_CONDOR_MACHINE_AD" |
+      tr -d '"' | paste -sd ',' -
+  else
+    echo unknown
+  fi
+}
+
 section "node"
 {
   echo "host:    $(hostname)"
   echo "commit:  ${SDNN_COMMIT:-unknown}"
   echo "cpu:     $(lscpu | sed -n 's/^Model name: *//p')"
   echo "cpus:    $cpus"
-  echo "gpu:     $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader)"
+  echo "gpu:     $(gpu_info)"
   echo "size:    $size   depths: $depths   reps: $reps   backends: $backends"
   echo "args:    ${sdnn_args[*]:-none}"
 } | tee "$results/node.txt"
