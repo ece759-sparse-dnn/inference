@@ -21,7 +21,8 @@ inference, with benchmarks.
 - GCC (15.2)
 - CMake (Minimum 3.25)
 - Ninja (1.13)
-- CUDA (13.0.0)
+- CUDA (13.0.0; the CHTC image uses 12.8.1 + GCC 14 to match CHTC's drivers,
+  see `scripts/chtc/sdnn.def`)
 - Python (3.12)
 - UV (0.13)
 
