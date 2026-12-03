@@ -11,6 +11,18 @@ std::span<const Backend> backends() {
 #ifdef CUDA_ENABLED
       {"cuda", infer_cuda, "cuda"},
       {"cuda_compact8", infer_cuda, "cuda", {.cuda = {.compact_after = 8}}},
+      {"cuda_coarse", infer_cuda, "cuda", {.cuda = {.images_per_thread = 4}}},
+      {"cuda_dedup_auto",
+       infer_cuda,
+       "cuda",
+       {.cuda = {.dedup_every = 1, .dedup_backoff = true}}},
+      {"cuda_coarse_dedup",
+       infer_cuda,
+       "cuda",
+       {.cuda = {.images_per_thread = 8,
+                 .compact_on = Where::gpu,
+                 .dedup_every = 1,
+                 .dedup_backoff = true}}},
 #endif
   };
   return all;

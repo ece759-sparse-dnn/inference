@@ -1,5 +1,6 @@
 /**
- * Active row detection and compaction of on-device activations
+ * Active row detection, compaction and deduplication of on-device
+ * activations
  */
 
 #pragma once
@@ -10,12 +11,33 @@
 #include "device_views.cuh"
 #include "kernels.cuh"
 
+#include <sdnn/config.hpp>
+#include <sdnn/row_groups.hpp>
+
+#include <cub/device/device_radix_sort.cuh>
+#include <cub/device/device_scan.cuh>
+
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <utility>
+#include <numeric>
+#include <stdexcept>
 #include <vector>
 
 namespace sdnn::cuda {
+
+namespace detail {
+
+/// Max operator for CUB scans. Must not be a private nested type, since
+/// nvcc's launch stubs name it outside the class.
+struct MaxOp {
+  __host__ __device__ auto operator()(std::int32_t a, std::int32_t b) const
+      -> std::int32_t {
+    return a > b ? a : b;
+  }
+};
+
+} // namespace detail
 
 /**
  * @returns the sorted indices of the rows of `y` with any nonzero value
@@ -37,72 +59,340 @@ inline auto active_rows(ActivationsView y) -> std::vector<std::int32_t> {
 }
 
 /**
- * Packs the active rows of a `DeviceActivations` to the front, any number of
- * times, and remembers which original image each packed row came from.
+ * Shrinks the rows of a `DeviceActivations` during inference. `compact` drops
+ * all-zero rows; `dedup` also merges bitwise-identical rows. Each image keeps
+ * the row holding its activations, so steps compose.
+ *
+ * Steps use the summary (flags, hashes) recorded by the previous layer and do
+ * not move rows: the next layer reads the kept rows through
+ * `take_input_rows` and writes them packed.
+ *
+ * With `Where::gpu`, rows are grouped on the device and each step copies back
+ * only the new row count.
  */
 class RowCompactor {
 public:
   /**
-   * Moves the active rows of `acts`' input to the front of its rows and
-   * shrinks it to them. Does nothing if every row is active.
-   *
-   * @returns false if no row is active (inference can stop), true otherwise
-   * @throws if a launch, allocation or copy fails
+   * @param `images`  the number of rows inference starts with
+   * @param `where`   where the kept rows are chosen
+   * @throws if allocation fails
    */
-  auto compact(DeviceActivations &acts) -> bool {
-    // Snapshot before set_rows() so the source keeps its full row count.
-    const auto src = acts.in();
-    auto active = active_rows(src);
-    if (active.empty()) {
-      return false;
+  explicit RowCompactor(std::int32_t images, Where where = Where::host)
+      : on_gpu_{where == Where::gpu}, images_{images},
+        capacity_{static_cast<std::size_t>(images)},
+        row_of_image_(on_gpu_ ? 0 : capacity_), active_{capacity_},
+        hashes_{capacity_}, candidates_{capacity_}, equal_{capacity_},
+        keep_{capacity_}, gpu_rows_{on_gpu_ ? capacity_ : 0},
+        sorted_hashes_{gpu_rows_}, iota_{gpu_rows_}, sorted_rows_{gpu_rows_},
+        run_start_{gpu_rows_}, run_first_{gpu_rows_}, heads_{gpu_rows_},
+        position_{gpu_rows_}, remap_{gpu_rows_},
+        device_row_of_image_{gpu_rows_} {
+    if (!on_gpu_) {
+      std::iota(row_of_image_.begin(), row_of_image_.end(), 0);
+      return;
     }
-    if (active.size() == static_cast<std::size_t>(acts.rows())) {
-      return true;
-    }
-
-    // Replacing the buffer frees the previous one; cudaFree synchronizes, so
-    // an earlier gather still reading it has finished.
-    ids_ = DeviceBuffer<std::int32_t>(active.size());
-    ids_.upload(active);
-    acts.set_rows(static_cast<std::int32_t>(active.size()));
-    // Pack into the unused output buffer so unread source rows cannot be
-    // overwritten.
-    gather_rows_kernel<<<acts.rows(), kBlockSize>>>(src, ids_.span(),
-                                                    acts.out());
+    iota_kernel<<<blocks_for(images_), kBlockSize>>>(images_, iota_.span());
     check(cudaGetLastError());
-    acts.swap();
-
-    // `active` indexes the rows as they were before this compaction; map it
-    // through earlier compactions so it indexes the original images.
-    if (!original_.empty()) {
-      for (auto &id : active) {
-        id = original_[id];
-      }
-    }
-    original_ = std::move(active);
-    return true;
+    iota_kernel<<<blocks_for(images_), kBlockSize>>>(
+        images_, device_row_of_image_.span());
+    check(cudaGetLastError());
+    reserve_temp(images_);
   }
 
   /**
-   * @param `rows`  sorted indices into the current (compacted) rows
-   * @returns the original image index of each row, still sorted
+   * Clears the summary buffers for a layer that records `summary` for its
+   * `rows` output rows.
    */
-  auto to_original(std::vector<std::int32_t> rows) const
-      -> std::vector<std::int32_t> {
-    if (!original_.empty()) {
-      for (auto &id : rows) {
-        id = original_[id];
+  auto begin_summary(std::int32_t rows, RowSummary summary) -> void {
+    if (summary == RowSummary::none) {
+      return;
+    }
+    check(cudaMemsetAsync(active_.data(), 0, sizeof(std::int32_t) * rows));
+    if (summary == RowSummary::hash) {
+      check(cudaMemsetAsync(hashes_.data(), 0, sizeof(std::uint64_t) * rows));
+    }
+  }
+
+  auto hashes() -> ::cuda::std::span<std::uint64_t> { return hashes_.span(); }
+
+  auto active() -> ::cuda::std::span<std::int32_t> { return active_.span(); }
+
+  /// Records the nonzero flags of `y` when no layer did (zero layers).
+  auto summarize_active(ActivationsView y) -> void {
+    active_images_kernel<<<y.rows, kBlockSize>>>(y, active_.span());
+    check(cudaGetLastError());
+  }
+
+  /**
+   * @returns the input row of each of the next layer's output rows, or an
+   * empty span if rows are in place. Cleared once taken.
+   */
+  auto take_input_rows() -> ::cuda::std::span<const std::int32_t> {
+    if (!pending_) {
+      return {};
+    }
+    pending_ = false;
+    return keep_.span().first(static_cast<std::size_t>(kept_));
+  }
+
+  /**
+   * Drops the all-zero rows of `acts`' input. Needs a `RowSummary::active`
+   * summary.
+   *
+   * @returns false if no row is active
+   */
+  auto compact(DeviceActivations &acts) -> bool {
+    if (on_gpu_) {
+      return reduce_on_gpu(acts, false);
+    }
+    return reduce(acts, rows::compaction(download_active(acts.rows())));
+  }
+
+  /**
+   * Drops all-zero rows and merges bitwise-identical rows. Rows with equal
+   * hashes are compared bit for bit before merging. Needs a
+   * `RowSummary::hash` summary.
+   *
+   * @returns false if no row is active
+   */
+  auto dedup(DeviceActivations &acts) -> bool {
+    if (on_gpu_) {
+      return reduce_on_gpu(acts, true);
+    }
+    const auto y = acts.in();
+    std::vector<std::uint64_t> hashes(y.rows);
+    hashes_.download_prefix(hashes);
+    const auto candidates =
+        rows::dedup_candidates(hashes, download_active(y.rows));
+    return reduce(acts, rows::dedup(candidates, verify(y, candidates)));
+  }
+
+  /**
+   * @param `rows`  the current row count, with a `RowSummary::active` summary
+   * @returns the original images, ascending, whose row is active
+   */
+  auto active_images(std::int32_t rows) -> std::vector<std::int32_t> {
+    return rows::active_images(host_row_of_image(), download_active(rows));
+  }
+
+  /**
+   * @param `rows`  the current row count, with a `RowSummary::active` summary
+   * @returns the sorted indices of the active rows
+   */
+  auto flagged_rows(std::int32_t rows) -> std::vector<std::int32_t> {
+    const auto active = download_active(rows);
+    std::vector<std::int32_t> ids;
+    for (std::int32_t r = 0; r < rows; ++r) {
+      if (active[r]) {
+        ids.push_back(r);
       }
+    }
+    return ids;
+  }
+
+  /**
+   * @param `rows`  sorted indices into the current rows
+   * @returns the original image of each row, still sorted
+   * @throws `std::logic_error` if a dedup merged images into one row; use
+   * `active_images` then
+   */
+  auto to_original(std::vector<std::int32_t> rows)
+      -> std::vector<std::int32_t> {
+    std::vector<std::int32_t> image_of_row(capacity_, -1);
+    const auto row_of_image = host_row_of_image();
+    for (std::size_t image = 0; image < row_of_image.size(); ++image) {
+      const auto row = row_of_image[image];
+      if (row < 0) {
+        continue;
+      }
+      if (image_of_row[row] >= 0) {
+        throw std::logic_error("to_original: rows were merged by dedup");
+      }
+      image_of_row[row] = static_cast<std::int32_t>(image);
+    }
+    for (auto &id : rows) {
+      if (id < 0 || static_cast<std::size_t>(id) >= capacity_ ||
+          image_of_row[id] < 0) {
+        throw std::logic_error("to_original: row holds no image");
+      }
+      id = image_of_row[id];
     }
     return rows;
   }
 
 private:
-  /// The original image of each current row; empty until a compaction
-  /// removes a row, meaning every row is its own original
-  std::vector<std::int32_t> original_;
-  /// The row indices the last gather read, kept alive until it finishes
-  DeviceBuffer<std::int32_t> ids_{0};
+  auto host_row_of_image() const -> std::vector<std::int32_t> {
+    if (!on_gpu_) {
+      return row_of_image_;
+    }
+    std::vector<std::int32_t> row_of_image(capacity_);
+    device_row_of_image_.download_prefix(row_of_image);
+    return row_of_image;
+  }
+
+  static auto blocks_for(std::int64_t n) -> unsigned {
+    return static_cast<unsigned>((n + kBlockSize - 1) / kBlockSize);
+  }
+
+  auto download_active(std::int32_t rows) -> std::vector<std::int32_t> {
+    std::vector<std::int32_t> active(rows);
+    active_.download_prefix(active);
+    return active;
+  }
+
+  /// Per row, whether it is bitwise equal to its dedup candidate
+  auto verify(ActivationsView y, const std::vector<std::int32_t> &candidates)
+      -> std::vector<std::int32_t> {
+    std::vector<std::int32_t> equal(y.rows, 0);
+    bool any = false;
+    for (std::int32_t r = 0; r < y.rows; ++r) {
+      equal[r] = candidates[r] == r;
+      any = any || (candidates[r] >= 0 && candidates[r] != r);
+    }
+    if (any) {
+      candidates_.upload_prefix(candidates);
+      rows_equal_kernel<<<y.rows, kBlockSize>>>(y, candidates_.span(),
+                                                equal_.span());
+      check(cudaGetLastError());
+      equal_.download_prefix(equal);
+    }
+    return equal;
+  }
+
+  /// Applies a reduction built on the host.
+  auto reduce(DeviceActivations &acts, const rows::Reduction &reduction)
+      -> bool {
+    if (reduction.keep.empty()) {
+      return false;
+    }
+    if (reduction.is_identity()) {
+      return true;
+    }
+    keep_.upload_prefix(reduction.keep);
+    shrink(acts, static_cast<std::int32_t>(reduction.keep.size()));
+    rows::apply(reduction, row_of_image_);
+    return true;
+  }
+
+  auto shrink(DeviceActivations &acts, std::int32_t kept) -> void {
+    acts.set_rows(kept);
+    kept_ = kept;
+    pending_ = true;
+  }
+
+  /// Builds and applies a reduction on the device.
+  auto reduce_on_gpu(DeviceActivations &acts, bool dedup) -> bool {
+    const auto y = acts.in();
+    const auto n = y.rows;
+    const auto grid = blocks_for(n);
+    ::cuda::std::span<const std::int32_t> heads = active_.span();
+    ::cuda::std::span<const std::int32_t> candidates{};
+
+    if (dedup) {
+      // A stable sort keeps equal hashes in row order, so each run starts
+      // at its lowest row, which becomes the candidate for the whole run.
+      cub_call([&](void *temp, std::size_t &bytes) {
+        return cub::DeviceRadixSort::SortPairs(
+            temp, bytes, hashes_.data(), sorted_hashes_.data(), iota_.data(),
+            sorted_rows_.data(), n);
+      });
+      run_starts_kernel<<<grid, kBlockSize>>>(n, sorted_hashes_.span(),
+                                              run_start_.span());
+      check(cudaGetLastError());
+      cub_call([&](void *temp, std::size_t &bytes) {
+        return cub::DeviceScan::InclusiveScan(temp, bytes, run_start_.data(),
+                                              run_first_.data(),
+                                              detail::MaxOp{}, n);
+      });
+      scatter_candidates_kernel<<<grid, kBlockSize>>>(
+          n, sorted_rows_.span(), run_first_.span(), active_.span(),
+          candidates_.span());
+      check(cudaGetLastError());
+      rows_equal_kernel<<<n, kBlockSize>>>(y, candidates_.span(),
+                                           equal_.span());
+      check(cudaGetLastError());
+      dedup_heads_kernel<<<grid, kBlockSize>>>(
+          n, active_.span(), candidates_.span(), equal_.span(), heads_.span());
+      check(cudaGetLastError());
+      heads = heads_.span();
+      candidates = candidates_.span();
+    }
+
+    cub_call([&](void *temp, std::size_t &bytes) {
+      return cub::DeviceScan::InclusiveSum(temp, bytes, heads.data(),
+                                           position_.data(), n);
+    });
+    std::int32_t kept = 0;
+    check(cudaMemcpy(&kept, position_.data() + (n - 1), sizeof(kept),
+                     cudaMemcpyDeviceToHost));
+    if (kept == 0) {
+      return false;
+    }
+    if (kept == n) {
+      return true;
+    }
+    reduction_kernel<<<grid, kBlockSize>>>(
+        n, heads, position_.span(), candidates, keep_.span(), remap_.span());
+    check(cudaGetLastError());
+    compose_rows_kernel<<<blocks_for(images_), kBlockSize>>>(
+        images_, device_row_of_image_.span(), remap_.span());
+    check(cudaGetLastError());
+    shrink(acts, kept);
+    return true;
+  }
+
+  /// Runs a CUB device algorithm with the shared temporary storage.
+  template <typename Call> auto cub_call(Call call) -> void {
+    std::size_t bytes = 0;
+    check(call(nullptr, bytes));
+    if (bytes > temp_.size()) {
+      temp_ = DeviceBuffer<unsigned char>(bytes);
+    }
+    check(call(temp_.data(), bytes));
+  }
+
+  auto reserve_temp(std::int32_t n) -> void {
+    std::size_t need = 0;
+    std::size_t bytes = 0;
+    check(cub::DeviceRadixSort::SortPairs(nullptr, bytes, hashes_.data(),
+                                          sorted_hashes_.data(), iota_.data(),
+                                          sorted_rows_.data(), n));
+    need = std::max(need, bytes);
+    check(cub::DeviceScan::InclusiveScan(nullptr, bytes, run_start_.data(),
+                                         run_first_.data(), detail::MaxOp{},
+                                         n));
+    need = std::max(need, bytes);
+    check(cub::DeviceScan::InclusiveSum(nullptr, bytes, heads_.data(),
+                                        position_.data(), n));
+    need = std::max(need, bytes);
+    temp_ = DeviceBuffer<unsigned char>(need);
+  }
+
+  bool on_gpu_;
+  std::int32_t images_;
+  std::size_t capacity_;
+
+  std::vector<std::int32_t> row_of_image_; /**< Host path: image to row */
+  DeviceBuffer<std::int32_t> active_;      /**< Nonzero flag per row */
+  DeviceBuffer<std::uint64_t> hashes_;     /**< Hash per row */
+  DeviceBuffer<std::int32_t> candidates_;
+  DeviceBuffer<std::int32_t> equal_;
+  DeviceBuffer<std::int32_t> keep_; /**< Rows kept by the last step */
+  std::int32_t kept_ = 0;
+  bool pending_ = false; /**< Whether the next layer reads through `keep_` */
+
+  // GPU path only
+  std::size_t gpu_rows_;
+  DeviceBuffer<std::uint64_t> sorted_hashes_;
+  DeviceBuffer<std::int32_t> iota_;
+  DeviceBuffer<std::int32_t> sorted_rows_;
+  DeviceBuffer<std::int32_t> run_start_;
+  DeviceBuffer<std::int32_t> run_first_;
+  DeviceBuffer<std::int32_t> heads_;
+  DeviceBuffer<std::int32_t> position_;
+  DeviceBuffer<std::int32_t> remap_;
+  DeviceBuffer<std::int32_t> device_row_of_image_; /**< Image to row */
+  DeviceBuffer<unsigned char> temp_{0};
 };
 
 } // namespace sdnn::cuda

@@ -68,13 +68,10 @@ CudaKernel parse_kernel(std::string_view key, std::string_view value) {
  */
 void require_implemented(const CudaOptions &cuda, std::string_view key,
                          std::string_view value) {
-  const bool pending = cuda.setup != Where::host ||          // B1 (#24)
-                       cuda.batch != 0 ||                    // B2 (#25)
-                       cuda.stream_weights ||                // B3 (#26)
-                       cuda.kernel != CudaKernel::ell ||     // A2 (#22)
-                       cuda.images_per_thread != 1 ||        // A1 (#21)
-                       cuda.compact_every != 0 ||            // C1 (#28)
-                       cuda.compact_on != Where::host;       // C2 (#29)
+  const bool pending = cuda.setup != Where::host ||    // B1 (#24)
+                       cuda.batch != 0 ||              // B2 (#25)
+                       cuda.stream_weights ||          // B3 (#26)
+                       cuda.kernel != CudaKernel::ell; // A2 (#22)
   if (pending) {
     throw not_implemented(std::string(key) + "=" + std::string(value) +
                           " is not implemented yet");
@@ -96,12 +93,20 @@ void set_option(InferOptions &options, std::string_view key,
     cuda.kernel = parse_kernel(key, value);
   } else if (key == "cuda.images_per_thread") {
     cuda.images_per_thread = parse_int(key, value, 1);
+    if (const int k = cuda.images_per_thread;
+        k != 1 && k != 2 && k != 4 && k != 8) {
+      malformed(key, "1|2|4|8", value);
+    }
   } else if (key == "cuda.compact_after") {
     cuda.compact_after = parse_int(key, value, 0);
   } else if (key == "cuda.compact_every") {
     cuda.compact_every = parse_int(key, value, 0);
   } else if (key == "cuda.compact_on") {
     cuda.compact_on = parse_where(key, value);
+  } else if (key == "cuda.dedup_every") {
+    cuda.dedup_every = parse_int(key, value, 0);
+  } else if (key == "cuda.dedup_backoff") {
+    cuda.dedup_backoff = parse_bool(key, value);
   } else {
     throw std::invalid_argument("unknown option '" + std::string(key) + "'");
   }

@@ -82,6 +82,118 @@ TEST(CudaCompaction, PreservesOriginalIdsAsRowsDie) {
 
   EXPECT_THROW(compact(10, 10), std::invalid_argument);
 }
+
+TEST(CudaCompaction, RepeatedCompactionComposesIds) {
+  // As above: images 1, 2 and 4 hold 11, 9 and 13; 0 and 3 are blank.
+  sdnn::Dataset d;
+  d.bias = -1;
+  d.ymax = 32;
+  d.images = {5, 1, {0, 0, 1, 2, 2, 3}, {0, 0, 0}, {11, 9, 13}};
+  auto &w = d.layers;
+  w.neurons = w.nnz_per_layer = 1;
+  w.num_layers = 13;
+  for (int l = 0; l < w.num_layers; ++l) {
+    w.indptr.insert(w.indptr.end(), {0, 1});
+    w.indices.push_back(0);
+    w.values.push_back(1);
+  }
+  for (const auto where : {sdnn::Where::host, sdnn::Where::gpu}) {
+    SCOPED_TRACE(where == sdnn::Where::gpu ? "compact_on=gpu" : "host");
+    const auto compact = [&d, where](int layers, int after, int every) {
+      return sdnn::infer_cuda(d, layers,
+                              {.cuda = {.compact_after = after,
+                                        .compact_every = every,
+                                        .compact_on = where}});
+    };
+    const std::vector<std::int32_t> both{1, 4}, last{4};
+    EXPECT_EQ(compact(10, 2, 3), both); // compacts after 2, 5 and 8 layers
+    EXPECT_EQ(compact(11, 2, 4), last); // the 9 is dropped at layer 10
+    EXPECT_EQ(compact(10, 8, 0), both);
+    EXPECT_TRUE(compact(13, 4, 2).empty());
+    EXPECT_TRUE(compact(13, 12, 0).empty());
+    EXPECT_THROW(compact(10, 0, 2), std::invalid_argument);
+  }
+}
+
+// One neuron, weight 1, bias -1: an image with value v loses 1 per layer and
+// is active after L layers iff v > L (capped at ymax first).
+TEST(CudaDedup, MergedRowsKeepEveryImage) {
+  sdnn::Dataset d;
+  d.bias = -1;
+  d.ymax = 32;
+  // Image 0 is blank; 1 and 3 are duplicates (11), as are 2 and 5 (9).
+  d.images = {6, 1, {0, 0, 1, 2, 3, 4, 5}, {0, 0, 0, 0, 0}, {11, 9, 11, 13, 9}};
+  auto &w = d.layers;
+  w.neurons = w.nnz_per_layer = 1;
+  w.num_layers = 13;
+  for (int l = 0; l < w.num_layers; ++l) {
+    w.indptr.insert(w.indptr.end(), {0, 1});
+    w.indices.push_back(0);
+    w.values.push_back(1);
+  }
+  for (const auto where : {sdnn::Where::host, sdnn::Where::gpu}) {
+    SCOPED_TRACE(where == sdnn::Where::gpu ? "compact_on=gpu" : "host");
+    const auto run = [&d, where](int layers, int every, int compact = 0) {
+      return sdnn::infer_cuda(d, layers,
+                              {.cuda = {.compact_after = compact,
+                                        .compact_on = where,
+                                        .dedup_every = every}});
+    };
+    const std::vector<std::int32_t> eleven_up{1, 3, 4}, thirteen{4};
+    EXPECT_EQ(run(10, 1), eleven_up);
+    EXPECT_EQ(run(11, 1), thirteen);
+    EXPECT_TRUE(run(13, 1).empty());
+    EXPECT_EQ(run(9, 3), eleven_up); // the 9s die exactly at layer 9
+    EXPECT_EQ(run(12, 4, 2), thirteen);
+    EXPECT_EQ(run(10, 20), eleven_up); // never reaches a dedup point
+
+    EXPECT_THROW(run(10, -1), std::invalid_argument);
+
+    // Backoff: the rows stay distinct, so the interval keeps doubling.
+    const auto backoff = [&d, where](int layers, int every) {
+      return sdnn::infer_cuda(d, layers,
+                              {.cuda = {.compact_on = where,
+                                        .dedup_every = every,
+                                        .dedup_backoff = true}});
+    };
+    EXPECT_EQ(backoff(10, 1), eleven_up);
+    EXPECT_EQ(backoff(11, 1), thirteen);
+    EXPECT_TRUE(backoff(13, 1).empty());
+    EXPECT_EQ(backoff(12, 3), thirteen);
+  }
+}
+
+TEST(CudaDedup, RowsThatBecomeEqualAreMerged) {
+  // ymax 10 clamps images 0 and 1 to the same value after one layer.
+  sdnn::Dataset d;
+  d.bias = -1;
+  d.ymax = 10;
+  d.images = {3, 1, {0, 1, 2, 3}, {0, 0, 0}, {11, 12, 5}};
+  auto &w = d.layers;
+  w.neurons = w.nnz_per_layer = 1;
+  w.num_layers = 12;
+  for (int l = 0; l < w.num_layers; ++l) {
+    w.indptr.insert(w.indptr.end(), {0, 1});
+    w.indices.push_back(0);
+    w.values.push_back(1);
+  }
+  for (const auto where : {sdnn::Where::host, sdnn::Where::gpu}) {
+    for (const bool backoff : {false, true}) {
+      SCOPED_TRACE(std::string(where == sdnn::Where::gpu ? "gpu" : "host") +
+                   (backoff ? ", backoff" : ", fixed"));
+      const auto run = [&d, where, backoff](int layers) {
+        return sdnn::infer_cuda(d, layers,
+                                {.cuda = {.compact_on = where,
+                                          .dedup_every = 2,
+                                          .dedup_backoff = backoff}});
+      };
+      EXPECT_EQ(run(4), (std::vector<std::int32_t>{0, 1, 2}));
+      EXPECT_EQ(run(10), (std::vector<std::int32_t>{0, 1}));
+      // With backoff, dedup stops at one row, which must still die.
+      EXPECT_TRUE(run(11).empty());
+    }
+  }
+}
 #endif
 
 namespace {
@@ -95,6 +207,23 @@ TEST(SetOption, ParsesInteger) {
   sdnn::InferOptions options;
   sdnn::set_option(options, "cuda.compact_after", "7");
   EXPECT_EQ(options.cuda.compact_after, 7);
+  sdnn::set_option(options, "cuda.compact_every", "4");
+  EXPECT_EQ(options.cuda.compact_every, 4);
+  sdnn::set_option(options, "cuda.images_per_thread", "8");
+  EXPECT_EQ(options.cuda.images_per_thread, 8);
+  sdnn::set_option(options, "cuda.dedup_every", "2");
+  EXPECT_EQ(options.cuda.dedup_every, 2);
+  sdnn::set_option(options, "cuda.dedup_backoff", "on");
+  EXPECT_TRUE(options.cuda.dedup_backoff);
+}
+
+TEST(SetOption, ImagesPerThreadMustBeInstantiated) {
+  sdnn::InferOptions options;
+  for (const char *k : {"3", "16"}) {
+    EXPECT_THROW(sdnn::set_option(options, "cuda.images_per_thread", k),
+                 std::invalid_argument)
+        << k;
+  }
 }
 
 TEST(SetOption, UnknownKeyThrows) {
@@ -141,6 +270,8 @@ TEST(SetOption, DefaultsAreAccepted) {
   sdnn::set_option(options, "cuda.images_per_thread", "1");
   sdnn::set_option(options, "cuda.compact_every", "0");
   sdnn::set_option(options, "cuda.compact_on", "host");
+  sdnn::set_option(options, "cuda.dedup_every", "0");
+  sdnn::set_option(options, "cuda.dedup_backoff", "0");
   EXPECT_EQ(options.cuda.setup, sdnn::Where::host);
   EXPECT_EQ(options.cuda.kernel, sdnn::CudaKernel::ell);
   EXPECT_FALSE(options.cuda.stream_weights);
@@ -149,10 +280,10 @@ TEST(SetOption, DefaultsAreAccepted) {
 // Remove a key from this list when its optimization lands.
 TEST(SetOption, PendingOptimizationsAreRejected) {
   const std::pair<const char *, const char *> pending[] = {
-      {"cuda.setup", "gpu"},           {"cuda.batch", "4096"},
-      {"cuda.stream_weights", "1"},    {"cuda.kernel", "tiled"},
-      {"cuda.images_per_thread", "4"}, {"cuda.compact_every", "8"},
-      {"cuda.compact_on", "gpu"},
+      {"cuda.setup", "gpu"},
+      {"cuda.batch", "4096"},
+      {"cuda.stream_weights", "1"},
+      {"cuda.kernel", "tiled"},
   };
   for (const auto &[key, value] : pending) {
     sdnn::InferOptions options;
