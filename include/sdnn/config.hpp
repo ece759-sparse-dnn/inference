@@ -22,7 +22,7 @@ struct CudaOptions {
   Where setup = Where::host;
 
   /// Images processed per pass through all layers,
-  /// 0 for all images at once
+  /// 0 for the most that fit in free GPU memory (all images if they fit)
   int batch = 0;
 
   /// Whether layer weights are copied to the GPU while earlier layers run,

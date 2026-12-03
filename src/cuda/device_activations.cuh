@@ -9,6 +9,7 @@
 
 #include <sdnn/dense.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
@@ -21,14 +22,23 @@ namespace sdnn::cuda {
 class DeviceActivations {
 public:
   /**
+   * Allocates both buffers for up to `capacity` rows of `cols` values. No rows
+   * are in use until `reset` or `load`.
+   *
+   * @throws if allocation fails
+   */
+  DeviceActivations(std::int32_t capacity, std::int32_t cols)
+      : in_{elements(capacity, cols)}, out_{elements(capacity, cols)},
+        capacity_{capacity}, cols_{cols} {}
+
+  /**
    * Allocates both buffers and uploads `images` as the first input.
    *
    * @throws if allocation or upload fails
    */
   explicit DeviceActivations(const Dense &images)
-      : in_{images.size()}, out_{images.size()}, capacity_{images.rows},
-        rows_{images.rows}, cols_{images.cols} {
-    in_.upload(images.values);
+      : DeviceActivations(images.rows, images.cols) {
+    load(images);
   }
 
   /**
@@ -51,6 +61,11 @@ public:
   auto rows() const -> std::int32_t { return rows_; }
 
   /**
+   * @returns the number of rows allocated
+   */
+  auto capacity() const -> std::int32_t { return capacity_; }
+
+  /**
    * Shrinks the number of rows in use
    *
    * @throws if `rows` is negative or exceeds the allocated rows
@@ -63,11 +78,41 @@ public:
   }
 
   /**
+   * Starts a new pass with `rows` input rows, for the caller to fill.
+   *
+   * @returns a mutable view of the input rows
+   * @throws if `rows` is negative or exceeds the allocated rows
+   */
+  auto reset(std::int32_t rows) -> ActivationsRef {
+    set_rows(rows);
+    return {.rows = rows_,
+            .cols = cols_,
+            .values = in_.span().first(elements(rows_, cols_))};
+  }
+
+  /**
+   * Starts a new pass with `images` as the input.
+   *
+   * @throws if `images` doesn't fit or the upload fails
+   */
+  auto load(const Dense &images) -> void {
+    if (images.cols != cols_) {
+      throw std::invalid_argument("image width must match activations");
+    }
+    reset(images.rows);
+    in_.upload_prefix(images.values);
+  }
+
+  /**
    * Swaps the input and output buffer references.
    */
   auto swap() -> void { std::swap(in_, out_); }
 
 private:
+  static auto elements(std::int32_t rows, std::int32_t cols) -> std::size_t {
+    return static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
+  }
+
   DeviceBuffer<float> in_;    /**< The input activations buffer */
   DeviceBuffer<float> out_;   /**< The output activations buffer */
   std::int32_t capacity_ = 0; /**< The number of rows allocated */

@@ -161,6 +161,34 @@ identical for every K. Presets: `cuda_coarse` (K = 4) and `cuda_coarse_dedup`
 ./build/cuda-euler/apps/sdnn_run --backend cuda --set cuda.images_per_thread=8
 ```
 
+## CUDA GPU-side setup
+
+`cuda.setup=gpu` uploads the weights and images as CSR and converts them on
+the device: images are scattered into the zeroed dense activations, and each
+layer's transposed ELL is built by a stable radix sort of its nonzeros by
+column (CUB), which keeps the same order as the host's `ell::from_transpose`.
+The host does no conversion, and the image upload is CSR instead of dense
+(3 GB instead of 15.7 GB at 65536 neurons). Preset: `cuda_gpu_setup`.
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda_gpu_setup --size 1024 --layers 120
+```
+
+## CUDA image batching
+
+`cuda.batch=N` runs N images at a time through all layers (with their own
+compaction and dedup) and merges the results. The weights are set up once;
+only one batch's activations are on the device. The default, 0, picks the most
+images that fit in free GPU memory once the weights are resident, which is
+every image unless the network is large (65536 neurons needs about 31.5 GB for
+all 60000 images). With `cuda.setup=host` only one batch is densified on the
+host too.
+
+```bash
+./build/cuda-chtc/apps/sdnn_run --backend cuda_gpu_setup --size 65536 --layers 120
+./build/cuda-euler/apps/sdnn_run --backend cuda --set cuda.batch=10000
+```
+
 ## Running
 
 ```bash
@@ -191,7 +219,7 @@ labels a run with an option it ignored.
 | Key | Backends | Meaning |
 | --- | -------- | ------- |
 | `cuda.setup` | `cuda*` | `host` or `gpu`: where CSR is converted to dense images and ELL weights |
-| `cuda.batch` | `cuda*` | images per pass through all layers; 0 for all at once |
+| `cuda.batch` | `cuda*` | images per pass through all layers; 0 for the most that fit in free GPU memory (all images if they fit) |
 | `cuda.stream_weights` | `cuda*` | `0` or `1`: copy layer weights while earlier layers run |
 | `cuda.kernel` | `cuda*` | `ell` or `tiled` (images staged in shared memory) |
 | `cuda.images_per_thread` | `cuda*` | images each thread computes (thread coarsening): 1, 2, 4 or 8 |

@@ -53,6 +53,7 @@ if(SDNN_ENABLE_CUDA)
       cuda/device_views.cuh
       cuda/kernels.cuh
       cuda/phase_timeline.cuh
+      cuda/setup.cu
       cuda/setup.cuh
   )
 

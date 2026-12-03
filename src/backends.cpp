@@ -12,6 +12,7 @@ std::span<const Backend> backends() {
       {"cuda", infer_cuda, "cuda"},
       {"cuda_compact8", infer_cuda, "cuda", {.cuda = {.compact_after = 8}}},
       {"cuda_coarse", infer_cuda, "cuda", {.cuda = {.images_per_thread = 4}}},
+      {"cuda_gpu_setup", infer_cuda, "cuda", {.cuda = {.setup = Where::gpu}}},
       {"cuda_dedup_auto",
        infer_cuda,
        "cuda",
