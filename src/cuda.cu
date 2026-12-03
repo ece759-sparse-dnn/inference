@@ -19,8 +19,6 @@ namespace sdnn {
 
 namespace {
 
-constexpr std::int32_t kMaxGridY = 65535;
-
 /**
  * Layers before which rows are compacted or deduplicated.
  */
@@ -67,12 +65,8 @@ private:
   std::size_t next_dedup_;
 };
 
-/// Device bytes per image row besides its two activation rows: the
-/// `RowCompactor` buffers (the GPU path's are the larger set).
-constexpr std::size_t kCompactorBytesPerRow = 96;
-
 /// The share of free device memory the automatic batch size uses. The rest
-/// is left for CUB temporaries, fragmentation and the driver.
+/// is left for CUB's fixed-size temporaries, fragmentation and the driver.
 constexpr double kUsableMemory = 0.9;
 
 /**
@@ -99,8 +93,7 @@ auto max_batch_nonzeros(const Csr &images, std::int64_t batch)
  */
 auto batch_size(const CudaOptions &cuda, const Csr &images, int per_thread)
     -> std::int32_t {
-  const std::int64_t launch_max =
-      static_cast<std::int64_t>(kMaxGridY) * per_thread;
+  const auto launch_max = cuda::max_rows_per_launch(per_thread);
   if (cuda.batch > 0) {
     const auto batch = std::min(cuda.batch, images.rows);
     if (batch > launch_max) {
@@ -114,9 +107,10 @@ auto batch_size(const CudaOptions &cuda, const Csr &images, int per_thread)
   cuda::check(cudaMemGetInfo(&free, &total));
   const auto budget =
       static_cast<std::int64_t>(static_cast<double>(free) * kUsableMemory);
+  // Two activation rows plus the `RowCompactor` buffers, per image
   const auto per_row = static_cast<std::int64_t>(
       2 * sizeof(float) * static_cast<std::size_t>(images.cols) +
-      kCompactorBytesPerRow);
+      cuda::RowCompactor::bytes_per_row(cuda.compact_on));
   auto batch = std::min<std::int64_t>(
       {static_cast<std::int64_t>(images.rows), launch_max, budget / per_row});
   // GPU setup also holds a batch's CSR on the device while densifying it.
@@ -136,23 +130,21 @@ auto batch_size(const CudaOptions &cuda, const Csr &images, int per_thread)
 }
 
 /**
- * Runs every layer over the images loaded in `acts`.
+ * Runs every layer over the images loaded in `acts`, reusing `compactor`'s
+ * buffers.
  *
  * @returns the active images, ascending, numbered from 0 within the batch
  */
 auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
-                 cuda::DeviceActivations &acts, std::size_t num_layers,
-                 const CudaOptions &cuda_options, cuda::PhaseTimeline &timeline)
-    -> std::vector<std::int32_t> {
+                 cuda::DeviceActivations &acts, cuda::RowCompactor &compactor,
+                 std::size_t num_layers, const CudaOptions &cuda_options,
+                 cuda::PhaseTimeline &timeline) -> std::vector<std::int32_t> {
   const auto per_thread = cuda_options.images_per_thread;
-  timeline.mark("upload");
-  cuda::RowCompactor compactor(acts.rows(), cuda_options.compact_on);
+  compactor.reset(acts.rows());
 
   timeline.mark("layers");
 
-  const auto blocks =
-      (static_cast<unsigned>(d.layers.neurons) + cuda::kBlockSize - 1) /
-      cuda::kBlockSize;
+  const auto blocks = cuda::blocks_for(d.layers.neurons);
   RowSchedule schedule(cuda_options, num_layers);
   // What a layer records for the step before layer `next`
   const auto summary_for = [&](std::size_t next) {
@@ -207,24 +199,8 @@ auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
 std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
                                      const InferOptions &options) {
   const auto &cuda_options = options.cuda;
-  const auto after_layer = cuda_options.compact_after;
-  if (after_layer < 0 || (after_layer > 0 && after_layer >= layers)) {
-    throw std::invalid_argument("compaction must precede the final layer");
-  }
-  if (cuda_options.compact_every < 0 ||
-      (cuda_options.compact_every > 0 && after_layer == 0)) {
-    throw std::invalid_argument("compact_every needs compact_after");
-  }
-  if (cuda_options.dedup_every < 0) {
-    throw std::invalid_argument("dedup_every must not be negative");
-  }
-  if (cuda_options.batch < 0) {
-    throw std::invalid_argument("batch must not be negative");
-  }
+  validate(cuda_options, layers);
   const auto per_thread = cuda_options.images_per_thread;
-  if (!cuda::supported_images_per_thread(per_thread)) {
-    throw std::invalid_argument("images_per_thread must be 1, 2, 4 or 8");
-  }
   const auto num_layers = static_cast<std::size_t>(layers);
   const auto neurons = d.layers.neurons;
   const auto rows = d.images.rows;
@@ -258,14 +234,15 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
   const auto batch = batch_size(cuda_options, d.images, per_thread);
   timeline.mark("upload");
   cuda::DeviceActivations acts(batch, neurons);
+  cuda::RowCompactor compactor(batch, cuda_options.compact_on);
 
   std::vector<std::int32_t> result;
   for (std::int32_t first = 0; first < rows; first += batch) {
     const auto count = std::min(batch, rows - first);
     cuda::load_images(cuda_options.setup,
                       cuda::csr_rows(d.images, first, count), acts, timeline);
-    for (const auto image : infer_batch(d, weights, acts, num_layers,
-                                        cuda_options, timeline)) {
+    for (const auto image : infer_batch(d, weights, acts, compactor,
+                                        num_layers, cuda_options, timeline)) {
       result.push_back(first + image);
     }
   }
