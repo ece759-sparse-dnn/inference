@@ -6,7 +6,10 @@
 # keeps -march=native and the CUDA arch matched to the node that runs it.
 #
 # Usage: bench.sh SIZE OUT_TAR
-# Environment (set by bench.sub): DEPTHS, REPS, BACKENDS, SDNN_ARGS, SDNN_COMMIT
+# Environment (set by bench.sub): DEPTHS, REPS, BACKENDS, SDNN_ARGS, SDNN_COMMIT,
+# and MATRIX: if set, space-separated matrix files (scripts/bench_matrix.py)
+# run at SIZE instead of the BACKENDS x DEPTHS loop; results go to
+# results/matrix/ (SDNN_ARGS doesn't apply; --set flags go in the matrix files)
 #
 # run_one below is the only place that knows sdnn_run's command line; update
 # it when that CLI changes. SDNN_ARGS is appended verbatim to every run.
@@ -42,13 +45,28 @@ cd sdnn
 build=build/cuda-chtc
 bin=$build/apps/sdnn_run
 
+# GPU name and driver. Some nodes don't bind nvidia-smi into the container;
+# then read them from the machine ad HTCondor gives every job.
+gpu_info() {
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+  elif [[ -r ${_CONDOR_MACHINE_AD:-} ]]; then
+    sed -nE 's/^GPUs_(DeviceName|GlobalMemoryMb|DriverVersion) = //p' "$_CONDOR_MACHINE_AD" |
+      tr -d '"' | paste -sd ',' -
+  else
+    echo unknown
+  fi
+}
+
 section "node"
 {
   echo "host:    $(hostname)"
   echo "commit:  ${SDNN_COMMIT:-unknown}"
   echo "cpu:     $(lscpu | sed -n 's/^Model name: *//p')"
   echo "cpus:    $cpus"
-  echo "gpu:     $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader)"
+  echo "gpu:     $(gpu_info)"
+  # The image's CUDA; the gpu line's driver must support at least this
+  echo "cuda:    $(nvcc --version | sed -n 's/^Cuda compilation tools, //p')"
   echo "size:    $size   depths: $depths   reps: $reps   backends: $backends"
   echo "args:    ${sdnn_args[*]:-none}"
 } | tee "$results/node.txt"
@@ -66,6 +84,19 @@ run_one() {
     --csv "$results/bench.csv" --phases "$results/phases.csv" \
     "${sdnn_args[@]}"
 }
+
+if [[ -n ${MATRIX:-} ]]; then
+  section "matrix"
+  # The container's Python comes from uv; it has no system python3.
+  py=$(uv python find 3.12)
+  mkdir -p "$results/matrix"
+  status=0
+  # shellcheck disable=SC2086  # MATRIX is a space-separated list of files
+  "$py" scripts/bench_matrix.py "$bin" "$results/matrix" $MATRIX --sizes "$size" \
+    --warmup "${WARMUP:-1}" --repeat "${REPEAT:-5}" || status=$?
+  "$py" scripts/summarize_matrix.py "$results/matrix" 2>&1 | tee "$results/matrix/summary.txt" || status=1
+  exit "$status"
+fi
 
 section "benchmark"
 export OMP_NUM_THREADS=$cpus OMP_PROC_BIND=close OMP_PLACES=cores

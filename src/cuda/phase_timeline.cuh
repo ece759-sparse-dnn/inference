@@ -31,8 +31,10 @@ namespace sdnn::cuda {
  * (`cudaMalloc`, `cudaMemcpy`, CPU loops) is counted too, because the GPU
  * cannot reach the next event before the host has issued it.
  *
- * Everything here uses the default stream, like the kernels and copies in
- * `cuda.cu`.
+ * Marks go on the default stream unless given another. Put every mark of one
+ * timeline on the same stream (the one running the layer kernels): the gap
+ * between events on different streams says nothing about either stream.
+ * Copies overlapped on other streams show up only as time they add to it.
  *
  * Does nothing unless `options.phases` is set, so untimed runs create no
  * events and never synchronize.
@@ -50,9 +52,10 @@ public:
    * Ends the current phase, if any, and starts `name`. A name may be marked
    * more than once; its times are summed.
    *
+   * @param `stream`  the stream to record on, the default stream if omitted
    * @throws if creating or recording the event fails
    */
-  auto mark(std::string name) -> void {
+  auto mark(std::string name, cudaStream_t stream = nullptr) -> void {
     if (!options_.phases) {
       return;
     }
@@ -60,20 +63,21 @@ public:
     // recording fails.
     marks_.push_back({std::move(name), nullptr});
     check(cudaEventCreate(&marks_.back().event));
-    check(cudaEventRecord(marks_.back().event));
+    check(cudaEventRecord(marks_.back().event, stream));
   }
 
   /**
    * Ends the last phase, waits for the GPU to reach it, and records the
    * total time of each phase in the order the phases first appeared.
    *
+   * @param `stream`  the stream the other marks were recorded on
    * @throws if waiting or reading an event fails
    */
-  auto finish() -> void {
+  auto finish(cudaStream_t stream = nullptr) -> void {
     if (!options_.phases || marks_.empty()) {
       return;
     }
-    mark("");
+    mark("", stream);
     check(cudaEventSynchronize(marks_.back().event));
 
     std::vector<Phase> totals;

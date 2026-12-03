@@ -1,0 +1,5 @@
+# Quick check that the build, data and scripts work: a few seconds per config.
+sizes 1024
+layers 120
+cuda
+cuda_compact8

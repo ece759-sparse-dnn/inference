@@ -18,6 +18,9 @@
 #   bench only: DEPTHS="120 480 1920"  REPS=3  BACKENDS="cuda"  CPUS=8
 #               SDNN_ARGS="--set KEY=VALUE --warmup 1"  (extra sdnn_run flags,
 #               no single quotes)
+#               MATRIX="scripts/matrix/baseline.txt ..."  run these matrix
+#               files at each SIZE instead of BACKENDS x DEPTHS (see
+#               scripts/bench_matrix.py)
 #   shell only: CPUS=8
 #
 # Arguments after -- go to condor_submit, e.g.
@@ -128,6 +131,7 @@ for size in "${sizes[@]}"; do
       -a "reps = ${REPS:-3}"
       -a "backends = ${BACKENDS:-cuda}"
       -a "sdnn_args = ${SDNN_ARGS:-}"
+      -a "matrix = ${MATRIX:-}"
     )
   fi
   echo "submitting $kind size=$size commit=$commit"

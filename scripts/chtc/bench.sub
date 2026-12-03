@@ -5,7 +5,7 @@ container_image = osdf:///chtc$(staging)/$(sif)
 
 executable = scripts/chtc/bench.sh
 arguments  = $(size) $(out_tar)
-environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' SDNN_COMMIT=$(commit)"
+environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' MATRIX='$(matrix)' SDNN_COMMIT=$(commit)"
 
 data_tar = sdnn-bin-neuron$(size)-v$(bin_version).tar
 out_tar  = results-$(size)-$(Cluster).$(Process).tar
@@ -21,6 +21,9 @@ transfer_output_remaps  = "$(out_tar) = chtc-out/results/$(out_tar)"
 request_gpus  = 1
 # cuda-chtc targets sm_80 and newer
 gpus_minimum_capability = 8.0
+# The image's CUDA 12.8 runtime (sdnn.def) needs a driver that supports 12.8;
+# older nodes fail with "CUDA driver version is insufficient"
+gpus_minimum_runtime = 12.8
 
 request_cpus   = $(cpus)
 request_memory = $(memory)

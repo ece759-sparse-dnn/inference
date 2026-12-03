@@ -44,12 +44,14 @@ if(SDNN_ENABLE_CUDA)
       cuda.cu
       cuda/kernels.cu
       cuda/check.cuh
+      cuda/compaction.cuh
       cuda/device_activations.cuh
       cuda/device_buffer.cuh
       cuda/device_ell.cuh
       cuda/device_views.cuh
       cuda/kernels.cuh
       cuda/phase_timeline.cuh
+      cuda/setup.cuh
   )
 
   target_compile_features(sdnn PUBLIC cuda_std_20)

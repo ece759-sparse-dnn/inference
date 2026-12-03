@@ -1,0 +1,8 @@
+# D2: the numbers every optimization is compared against. Run once on the code
+# before any optimization lands, on the GPU model used for every later run.
+# Sizes the node can't hold fail with an out-of-memory error and land in
+# failures.csv; that's the "before" for batching and weight streaming.
+sizes 1024 4096 16384 65536
+layers 120 480 1920
+cuda
+cuda_compact8
