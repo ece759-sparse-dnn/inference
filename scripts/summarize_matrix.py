@@ -16,9 +16,15 @@ table and listed at the end, and the script exits 1.
 Also writes summary.csv and phases_summary.csv next to the first input, for
 plotting.
 
+With --compare DIR (the compare/ results of `bench_matrix.py --compare-to`,
+i.e. the same matrix run with another build in the same job), then prints,
+per configuration, that build's median total and phases next to these and
+the change, and writes compare.csv. Positive change means these results are
+slower.
+
 Uses only the standard library so it runs on a bare cluster python3.
 
-Usage: summarize_matrix.py RESULTS_DIR... [--baseline NAME]
+Usage: summarize_matrix.py RESULTS_DIR... [--baseline NAME] [--compare DIR]
 """
 
 import argparse
@@ -44,6 +50,96 @@ def fmt_ratio(num, den):
     return f"{num / den:.2f}x" if num is not None and den else "-"
 
 
+def load(dirs):
+    """Reads runs and phases from `dirs`, leaving out configurations with any
+    failing run.
+
+    Returns (seconds, phase_ms, phase_order, failed, edges):
+      seconds[(neurons, layers, backend)] -> [s] per sdnn_run call
+      phase_ms[(neurons, layers, backend, phase)] -> [ms] per timed run
+      phase_order[phase] -> first-seen index
+      failed: {(neurons, layers, backend)} with a pass=false run
+      edges[(neurons, layers)] -> edges per inference
+    """
+    runs = [r for d in dirs for r in read_csv(d / "runs.csv")]
+    phases = [r for d in dirs for r in read_csv(d / "phases.csv")]
+    failed = {(r["neurons"], r["layers"], r["backend"])
+              for r in runs if r["pass"] != "true"}
+
+    seconds = defaultdict(list)
+    edges = {}
+    for r in runs:
+        key = (r["neurons"], r["layers"], r["backend"])
+        edges[key[:2]] = float(r["edges_per_second"]) * float(r["seconds"])
+        if key not in failed:
+            seconds[key].append(float(r["seconds"]))
+
+    phase_ms = defaultdict(list)
+    phase_order = {}
+    for r in phases:
+        key = (r["neurons"], r["layers"], r["backend"])
+        if key in failed:
+            continue
+        phase_order.setdefault(r["phase"], len(phase_order))
+        phase_ms[(*key, r["phase"])].append(float(r["ms"]))
+    return seconds, phase_ms, phase_order, failed, edges
+
+
+def compare(seconds, phase_ms, phase_order, other_dir, out):
+    """Prints and writes these results next to `other_dir`'s."""
+    o_seconds, o_phase_ms, o_order, _, _ = load([other_dir])
+    if not o_seconds:
+        print(f"\nno passing runs in {other_dir} to compare with", file=sys.stderr)
+        return
+    order = {**{p: i for p, i in o_order.items()},
+             **{p: len(o_order) + i for p, i in phase_order.items()
+                if p not in o_order}}
+    shared = sorted(set(seconds) & set(o_seconds),
+                    key=lambda k: (int(k[0]), int(k[1]), k[2]))
+    print(f"\n=== compared with {other_dir} (change > 0: slower now) ===")
+    rows, csv_rows = [], []
+    for key in shared:
+        n, l, b = key
+        cells = [f"{b} @ {n}x{l}"]
+        pairs = [("total", statistics.median(o_seconds[key]) * 1e3,
+                  statistics.median(seconds[key]) * 1e3)]
+        names = sorted({p for (*k, p) in phase_ms if tuple(k) == key}
+                       | {p for (*k, p) in o_phase_ms if tuple(k) == key},
+                       key=lambda p: order.get(p, len(order)))
+        for p in names:
+            if p == "total":
+                continue
+            before = o_phase_ms.get((*key, p))
+            after = phase_ms.get((*key, p))
+            if before and after:
+                pairs.append((p, statistics.median(before),
+                              statistics.median(after)))
+        for phase, before, after in pairs:
+            change = (after / before - 1) * 100 if before else float("nan")
+            csv_rows.append({"neurons": n, "layers": l, "backend": b,
+                             "phase": phase, "compare_ms": before,
+                             "ms": after, "change_percent": change})
+        total = pairs[0]
+        rows.append([cells[0], f"{total[1]:.1f}", f"{total[2]:.1f}",
+                     f"{(total[2] / total[1] - 1) * 100:+.1f}%"]
+                    + [f"{p}: {a:.1f}->{c:.1f}" for p, a, c in pairs[1:]])
+    width = max(len(r) for r in rows)
+    header = ["config", "then ms", "now ms", "change"] + \
+             ["phase ms"] * (width - 4)
+    table(header, [r + [""] * (width - len(r)) for r in rows])
+
+    # Failed configurations are left out of `seconds`, so they show up here.
+    sys.stdout.flush()
+    for n, l, b in sorted(set(seconds) ^ set(o_seconds)):
+        print(f"  {b} at {n} x {l}: not compared (missing or failed in one "
+              f"build)", file=sys.stderr)
+    with open(out / "compare.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=csv_rows[0])
+        writer.writeheader()
+        writer.writerows(csv_rows)
+    print(f"wrote {out / 'compare.csv'}")
+
+
 def table(header, rows):
     widths = [max(len(str(x)) for x in col) for col in zip(header, *rows)]
     line = lambda cells: "  ".join(
@@ -62,35 +158,14 @@ def main():
                         help="directories written by bench_matrix.py")
     parser.add_argument("--baseline", default="cuda",
                         help="configuration every speedup is relative to (default cuda)")
+    parser.add_argument("--compare", type=Path, metavar="DIR",
+                        help="results of the same matrix from another build "
+                             "(bench_matrix.py --compare-to writes OUT/compare)")
     args = parser.parse_args()
 
-    runs = [r for d in args.results for r in read_csv(d / "runs.csv")]
-    phases = [r for d in args.results for r in read_csv(d / "phases.csv")]
-    if not runs:
+    seconds, phase_ms, phase_order, failed, edges = load(args.results)
+    if not seconds and not failed:
         print("no runs.csv rows found", file=sys.stderr)
-
-    failed = {(r["neurons"], r["layers"], r["backend"])
-              for r in runs if r["pass"] != "true"}
-
-    seconds = defaultdict(list)  # (neurons, layers, backend) -> [s]
-    for r in runs:
-        key = (r["neurons"], r["layers"], r["backend"])
-        if key not in failed:
-            seconds[key].append(float(r["seconds"]))
-
-    edges = {}  # (neurons, layers) -> edges per inference
-    for r in runs:
-        edges[(r["neurons"], r["layers"])] = (
-            float(r["edges_per_second"]) * float(r["seconds"]))
-
-    phase_ms = defaultdict(list)  # (neurons, layers, backend, phase) -> [ms]
-    phase_order = {}
-    for r in phases:
-        key = (r["neurons"], r["layers"], r["backend"])
-        if key in failed:
-            continue
-        phase_order.setdefault(r["phase"], len(phase_order))
-        phase_ms[(*key, r["phase"])].append(float(r["ms"]))
 
     datasets = sorted({(n, l) for n, l, _ in seconds}, key=lambda k: (int(k[0]), int(k[1])))
     summary_rows, phase_rows = [], []
@@ -147,6 +222,9 @@ def main():
     if summary_rows:
         print(f"\nwrote {out / 'summary.csv'}" +
               (f" and {out / 'phases_summary.csv'}" if phase_rows else ""))
+
+    if args.compare:
+        compare(seconds, phase_ms, phase_order, args.compare, out)
 
     failures = read_csv(args.results[0] / "failures.csv")
     for d in args.results[1:]:

@@ -21,6 +21,9 @@
 #               MATRIX="scripts/matrix/baseline.txt ..."  run these matrix
 #               files at each SIZE instead of BACKENDS x DEPTHS (see
 #               scripts/bench_matrix.py)
+#               COMPARE=REV  with MATRIX: also build git revision REV (e.g.
+#               origin/main) in the same job and run the matrix with both
+#               builds interleaved, for a then-vs-now table on one GPU
 #   shell only: CPUS=8
 #
 # Arguments after -- go to condor_submit, e.g.
@@ -87,12 +90,25 @@ for size in "${sizes[@]}"; do
 done
 
 [[ ${SDNN_ARGS:-} != *"'"* ]] || die "SDNN_ARGS can't contain single quotes (HTCondor environment quoting)"
+[[ -z ${COMPARE:-} || $kind == bench ]] || die "COMPARE only applies to bench"
+[[ -z ${COMPARE:-} || -n ${MATRIX:-} ]] || die "COMPARE needs MATRIX (the configurations to compare)"
 
 [[ -z $(git status --porcelain --untracked-files=no) ]] ||
   echo "warning: uncommitted changes are NOT included; jobs run HEAD" >&2
 commit=$(git rev-parse --short HEAD)
 code=chtc-out/src/sdnn-$commit.tar
 [[ -f $code ]] || git archive --prefix=sdnn/ -o "$code" HEAD
+
+compare_commit= compare_input=
+if [[ -n ${COMPARE:-} ]]; then
+  compare_commit=$(git rev-parse --short "$COMPARE^{commit}" 2>/dev/null) ||
+    die "COMPARE=$COMPARE is not a git revision (try git fetch)"
+  compare_tar=chtc-out/src/compare-$compare_commit.tar
+  [[ -f $compare_tar ]] ||
+    git archive --prefix=compare/ -o "$compare_tar" "$compare_commit"
+  compare_input=", $compare_tar"
+  echo "comparing with $COMPARE ($compare_commit) in the same job"
+fi
 
 common=(
   -a "staging = $staging"
@@ -132,6 +148,8 @@ for size in "${sizes[@]}"; do
       -a "backends = ${BACKENDS:-cuda}"
       -a "sdnn_args = ${SDNN_ARGS:-}"
       -a "matrix = ${MATRIX:-}"
+      -a "compare_commit = $compare_commit"
+      -a "compare_input = $compare_input"
     )
   fi
   echo "submitting $kind size=$size commit=$commit"
