@@ -174,8 +174,12 @@ auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
                      ActivationsRef yout,
                      ::cuda::std::span<std::uint64_t> hashes,
                      ::cuda::std::span<std::int32_t> active) -> void {
+  // Checked again here: the switch below would silently launch nothing.
   if (!supported_images_per_thread(k)) {
-    throw std::invalid_argument("images_per_thread must be 1, 2, 4 or 8");
+    throw std::invalid_argument("launch_ell_relu: unsupported k");
+  }
+  if (yout.rows > max_rows_per_launch(k)) {
+    throw std::invalid_argument("launch_ell_relu: too many rows");
   }
   const dim3 grid(neuron_blocks,
                   static_cast<unsigned>((yout.rows + k - 1) / k));
@@ -218,22 +222,6 @@ __global__ auto active_images_kernel(ActivationsView y,
   any = __syncthreads_or(any);
   if (threadIdx.x == 0) {
     active[img] = any != 0;
-  }
-}
-
-__global__ auto gather_rows_kernel(ActivationsView src,
-                                   ::cuda::std::span<const std::int32_t> ids,
-                                   ActivationsRef dst) -> void {
-  const auto row = static_cast<std::int64_t>(blockIdx.x);
-  if (row >= dst.rows) {
-    return;
-  }
-
-  const auto from = static_cast<std::int64_t>(ids[row]) * src.cols;
-  const auto to = row * dst.cols;
-  for (auto col = static_cast<std::int64_t>(threadIdx.x); col < dst.cols;
-       col += blockDim.x) {
-    dst.values[to + col] = src.values[from + col];
   }
 }
 
