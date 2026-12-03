@@ -39,6 +39,17 @@ struct DeviceEllLayers {
   }
 
   /**
+   * Allocates `num_layers` layers without filling them.
+   *
+   * @throws if allocation fails
+   */
+  DeviceEllLayers(std::int32_t neurons, std::int32_t width,
+                  std::int32_t num_layers)
+      : neurons{neurons}, width{width}, num_layers{num_layers},
+        indices{total(neurons, width, num_layers)},
+        values{total(neurons, width, num_layers)} {}
+
+  /**
    * The number of values stored in a single layer.
    */
   auto layer_size() const -> std::size_t {
@@ -63,6 +74,14 @@ struct DeviceEllLayers {
         .indices = indices.span().subspan(offset, layer_size()),
         .values = values.span().subspan(offset, layer_size()),
     };
+  }
+
+private:
+  static auto total(std::int32_t neurons, std::int32_t width,
+                    std::int32_t num_layers) -> std::size_t {
+    return static_cast<std::size_t>(neurons) *
+           static_cast<std::size_t>(width) *
+           static_cast<std::size_t>(num_layers);
   }
 };
 

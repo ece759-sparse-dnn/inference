@@ -4,6 +4,8 @@
 #include "cuda/phase_timeline.cuh"
 #include "cuda/setup.cuh"
 #include "sdnn/backend.hpp"
+#include "sdnn/config.hpp"
+#include "sdnn/csr.hpp"
 #include "sdnn/phases.hpp"
 
 #include <algorithm>
@@ -65,61 +67,92 @@ private:
   std::size_t next_dedup_;
 };
 
-} // namespace
+/// Device bytes per image row besides its two activation rows: the
+/// `RowCompactor` buffers (the GPU path's are the larger set).
+constexpr std::size_t kCompactorBytesPerRow = 96;
 
-std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
-                                     const InferOptions &options) {
-  const auto &cuda_options = options.cuda;
-  const auto after_layer = cuda_options.compact_after;
-  if (after_layer < 0 || (after_layer > 0 && after_layer >= layers)) {
-    throw std::invalid_argument("compaction must precede the final layer");
+/// The share of free device memory the automatic batch size uses. The rest
+/// is left for CUB temporaries, fragmentation and the driver.
+constexpr double kUsableMemory = 0.9;
+
+/**
+ * @returns the largest number of nonzeros in any batch of `batch` images
+ */
+auto max_batch_nonzeros(const Csr &images, std::int64_t batch)
+    -> std::int64_t {
+  std::int64_t most = 0;
+  for (std::int64_t first = 0; first < images.rows; first += batch) {
+    const auto last = std::min<std::int64_t>(first + batch, images.rows);
+    most = std::max<std::int64_t>(most,
+                                  images.indptr[static_cast<std::size_t>(last)] -
+                                      images.indptr[static_cast<std::size_t>(first)]);
   }
-  if (cuda_options.compact_every < 0 ||
-      (cuda_options.compact_every > 0 && after_layer == 0)) {
-    throw std::invalid_argument("compact_every needs compact_after");
+  return most;
+}
+
+/**
+ * @returns the images per pass through all layers: `cuda.batch` if set,
+ * otherwise the most that fit in free device memory once the weights are
+ * resident (all images if they fit)
+ * @throws `std::invalid_argument` if `cuda.batch` is too large for one
+ * launch, `std::runtime_error` if not even one image fits
+ */
+auto batch_size(const CudaOptions &cuda, const Csr &images, int per_thread)
+    -> std::int32_t {
+  const std::int64_t launch_max =
+      static_cast<std::int64_t>(kMaxGridY) * per_thread;
+  if (cuda.batch > 0) {
+    const auto batch = std::min(cuda.batch, images.rows);
+    if (batch > launch_max) {
+      throw std::invalid_argument("too many images for a single launch");
+    }
+    return batch;
   }
-  if (cuda_options.dedup_every < 0) {
-    throw std::invalid_argument("dedup_every must not be negative");
+
+  std::size_t free = 0;
+  std::size_t total = 0;
+  cuda::check(cudaMemGetInfo(&free, &total));
+  const auto budget =
+      static_cast<std::int64_t>(static_cast<double>(free) * kUsableMemory);
+  const auto per_row = static_cast<std::int64_t>(
+      2 * sizeof(float) * static_cast<std::size_t>(images.cols) +
+      kCompactorBytesPerRow);
+  auto batch = std::min<std::int64_t>(
+      {static_cast<std::int64_t>(images.rows), launch_max, budget / per_row});
+  // GPU setup also holds a batch's CSR on the device while densifying it.
+  const auto csr_bytes = [&](std::int64_t b) {
+    return max_batch_nonzeros(images, b) *
+               static_cast<std::int64_t>(sizeof(std::int32_t) + sizeof(float)) +
+           (b + 1) * static_cast<std::int64_t>(sizeof(std::int32_t));
+  };
+  while (cuda.setup == Where::gpu && batch > 0 &&
+         batch * per_row + csr_bytes(batch) > budget) {
+    batch -= std::max<std::int64_t>(1, batch / 8);
   }
+  if (batch < 1) {
+    throw std::runtime_error("not enough GPU memory for one image");
+  }
+  return static_cast<std::int32_t>(batch);
+}
+
+/**
+ * Runs every layer over the images loaded in `acts`.
+ *
+ * @returns the active images, ascending, numbered from 0 within the batch
+ */
+auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
+                 cuda::DeviceActivations &acts, std::size_t num_layers,
+                 const CudaOptions &cuda_options, cuda::PhaseTimeline &timeline)
+    -> std::vector<std::int32_t> {
   const auto per_thread = cuda_options.images_per_thread;
-  if (!cuda::supported_images_per_thread(per_thread)) {
-    throw std::invalid_argument("images_per_thread must be 1, 2, 4 or 8");
-  }
-  const auto num_layers = static_cast<std::size_t>(layers);
-  const auto neurons = d.layers.neurons;
-  const auto rows = d.images.rows;
-
-  if (d.images.cols != neurons) {
-    throw std::invalid_argument("image width must match neuron count");
-  }
-  if ((rows + per_thread - 1) / per_thread > kMaxGridY) {
-    throw std::invalid_argument("too many images for a single launch");
-  }
-  if (rows == 0 || neurons == 0) {
-    return {};
-  }
-
-  // The first CUDA call in a process creates the context, which takes 100+
-  // ms. Forcing it here gives it its own phase instead of inflating "upload".
-  // It is a host-side cost with no events yet, so it uses the host clock.
-  const auto init_start = std::chrono::steady_clock::now();
-  cuda::check(cudaFree(nullptr));
-  const std::chrono::duration<double, std::milli> init =
-      std::chrono::steady_clock::now() - init_start;
-  record_phase(options, "init", init.count());
-
-  // Phases from here on: convert (CPU: CSR to ELL and to dense), upload
-  // (cudaMalloc + host-to-device copies), layers (the layer kernels), compact
-  // (row compaction, if enabled), dedup (row deduplication, if enabled) and
-  // result (finding the active rows and copying them back).
-  cuda::PhaseTimeline timeline(options);
-  auto [weights, acts] = cuda::setup_on_host(d, num_layers, timeline);
-  cuda::RowCompactor compactor(rows, cuda_options.compact_on);
+  timeline.mark("upload");
+  cuda::RowCompactor compactor(acts.rows(), cuda_options.compact_on);
 
   timeline.mark("layers");
 
-  const auto blocks = (static_cast<unsigned>(neurons) + cuda::kBlockSize - 1) /
-                      cuda::kBlockSize;
+  const auto blocks =
+      (static_cast<unsigned>(d.layers.neurons) + cuda::kBlockSize - 1) /
+      cuda::kBlockSize;
   RowSchedule schedule(cuda_options, num_layers);
   // What a layer records for the step before layer `next`
   const auto summary_for = [&](std::size_t next) {
@@ -139,7 +172,6 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
       timeline.mark("dedup");
       const auto before = acts.rows();
       if (!compactor.dedup(acts)) {
-        timeline.finish();
         return {};
       }
       schedule.deduped(l, before, acts.rows());
@@ -147,7 +179,6 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
     } else if (schedule.compact_at(l)) {
       timeline.mark("compact");
       if (!compactor.compact(acts)) {
-        timeline.finish();
         return {};
       }
       timeline.mark("layers");
@@ -166,10 +197,78 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
     compactor.summarize_active(acts.in());
   }
   // After dedup several images can share a row.
-  auto result =
-      cuda_options.dedup_every > 0
-          ? compactor.active_images(acts.rows())
-          : compactor.to_original(compactor.flagged_rows(acts.rows()));
+  return cuda_options.dedup_every > 0
+             ? compactor.active_images(acts.rows())
+             : compactor.to_original(compactor.flagged_rows(acts.rows()));
+}
+
+} // namespace
+
+std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
+                                     const InferOptions &options) {
+  const auto &cuda_options = options.cuda;
+  const auto after_layer = cuda_options.compact_after;
+  if (after_layer < 0 || (after_layer > 0 && after_layer >= layers)) {
+    throw std::invalid_argument("compaction must precede the final layer");
+  }
+  if (cuda_options.compact_every < 0 ||
+      (cuda_options.compact_every > 0 && after_layer == 0)) {
+    throw std::invalid_argument("compact_every needs compact_after");
+  }
+  if (cuda_options.dedup_every < 0) {
+    throw std::invalid_argument("dedup_every must not be negative");
+  }
+  if (cuda_options.batch < 0) {
+    throw std::invalid_argument("batch must not be negative");
+  }
+  const auto per_thread = cuda_options.images_per_thread;
+  if (!cuda::supported_images_per_thread(per_thread)) {
+    throw std::invalid_argument("images_per_thread must be 1, 2, 4 or 8");
+  }
+  const auto num_layers = static_cast<std::size_t>(layers);
+  const auto neurons = d.layers.neurons;
+  const auto rows = d.images.rows;
+
+  if (d.images.cols != neurons) {
+    throw std::invalid_argument("image width must match neuron count");
+  }
+  if (rows == 0 || neurons == 0) {
+    return {};
+  }
+
+  // The first CUDA call in a process creates the context, which takes 100+
+  // ms. Forcing it here gives it its own phase instead of inflating "upload".
+  // It is a host-side cost with no events yet, so it uses the host clock.
+  const auto init_start = std::chrono::steady_clock::now();
+  cuda::check(cudaFree(nullptr));
+  const std::chrono::duration<double, std::milli> init =
+      std::chrono::steady_clock::now() - init_start;
+  record_phase(options, "init", init.count());
+
+  // Phases from here on: convert (CSR to ELL and to dense, on the host or the
+  // GPU per cuda.setup), upload (cudaMalloc + host-to-device copies), layers
+  // (the layer kernels), compact (row compaction, if enabled), dedup (row
+  // deduplication, if enabled) and result (finding the active rows and
+  // copying them back). With batching, every phase but the weights' setup
+  // repeats per batch and is summed.
+  cuda::PhaseTimeline timeline(options);
+  const auto weights = cuda::setup_weights(cuda_options.setup, d.layers,
+                                           num_layers, timeline);
+  // Sized after the weights are resident, so auto batching sees what's left.
+  const auto batch = batch_size(cuda_options, d.images, per_thread);
+  timeline.mark("upload");
+  cuda::DeviceActivations acts(batch, neurons);
+
+  std::vector<std::int32_t> result;
+  for (std::int32_t first = 0; first < rows; first += batch) {
+    const auto count = std::min(batch, rows - first);
+    cuda::load_images(cuda_options.setup,
+                      cuda::csr_rows(d.images, first, count), acts, timeline);
+    for (const auto image : infer_batch(d, weights, acts, num_layers,
+                                        cuda_options, timeline)) {
+      result.push_back(first + image);
+    }
+  }
   timeline.finish();
   return result;
 }
