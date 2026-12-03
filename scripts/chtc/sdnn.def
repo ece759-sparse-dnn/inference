@@ -1,20 +1,26 @@
 Bootstrap: docker
-From: nvidia/cuda:13.0.0-devel-ubuntu24.04
+From: nvidia/cuda:12.8.1-devel-ubuntu24.04
 
 # Toolchain image for building and running sdnn on CHTC.
+#
+# CUDA 12.8, not Euler's 13.0: most CHTC GPU nodes (A100/H100/H200/L40S) run
+# driver 12.8, and a CUDA 13 runtime fails there with "CUDA driver version is
+# insufficient". Check before bumping:
+#   condor_status -constraint 'GPUs_Capability >= 8.0' -af GPUs_MaxSupportedVersion | sort | uniq -c
+# CUDA 12.8 supports host GCC up to 14.
 
 %labels
     Project sdnn
-    CUDA 13.0.0
-    GCC 15
+    CUDA 12.8.1
+    GCC 14
 
 %environment
     export LC_ALL=C.UTF-8
     export LANG=C.UTF-8
 
-    export CC=gcc-15
-    export CXX=g++-15
-    export CUDAHOSTCXX=g++-15
+    export CC=gcc-14
+    export CXX=g++-14
+    export CUDAHOSTCXX=g++-14
 
     export UV_PYTHON_INSTALL_DIR=/opt/uv/python
     # Jobs start in their scratch directory; /tmp on execute nodes is small.
@@ -31,12 +37,11 @@ From: nvidia/cuda:13.0.0-devel-ubuntu24.04
 
     apt-get update
     apt-get install -y --no-install-recommends \
-        ca-certificates curl git software-properties-common gpg-agent
+        ca-certificates curl git
 
-    add-apt-repository -y ppa:ubuntu-toolchain-r/test
-    apt-get update
+    # Ubuntu 24.04's own GCC 14; no toolchain PPA needed.
     apt-get install -y --no-install-recommends \
-        gcc-15 g++-15 \
+        gcc-14 g++-14 \
         cmake ninja-build \
         less vim-tiny
 
@@ -52,7 +57,7 @@ From: nvidia/cuda:13.0.0-devel-ubuntu24.04
 
 %test
     set -eu
-    g++-15 --version | head -n1
+    g++-14 --version | head -n1
     nvcc --version | tail -n1
     cmake --version | head -n1
     echo "ninja $(ninja --version)"
