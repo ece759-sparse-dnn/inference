@@ -25,6 +25,27 @@ __device__ auto mix64(std::uint64_t x) -> std::uint64_t {
   return x ^ (x >> 31);
 }
 
+/**
+ * The layer output for pre-activation `sum`. Every layer kernel must use
+ * this, so all of them agree with the reference bit for bit.
+ *
+ * @returns `sum` plus `bias` through ReLU, or 0 if `sum` is not positive
+ */
+__device__ auto activate(float sum, float bias, float ymax) -> float {
+  return sum > 0.0f ? relu(sum + bias, ymax) : 0.0f;
+}
+
+/**
+ * A row's dedup hash is the sum of this over its entries, so it doesn't
+ * depend on the order the entries are computed in.
+ *
+ * @returns the hash of output entry (`neuron`, `v`)
+ */
+__device__ auto entry_hash(std::int64_t neuron, float v) -> std::uint64_t {
+  return mix64((static_cast<std::uint64_t>(neuron) << 32) |
+               __float_as_uint(v));
+}
+
 /// Sums `v` over the warp; the result is valid in lane 0.
 __device__ auto warp_sum(std::uint64_t v) -> std::uint64_t {
   for (int offset = 16; offset > 0; offset /= 2) {
@@ -96,7 +117,7 @@ __global__ auto __launch_bounds__(kBlockSize, kMinBlocksPerSm<S>)
 #pragma unroll
   for (int k = 0; k < K; ++k) {
     const bool writes = computes && first + k < rows;
-    const float v = sum[k] > 0.0f ? relu(sum[k] + bias, ymax) : 0.0f;
+    const float v = activate(sum[k], bias, ymax);
     if (writes) {
       yout.values[(first + k) * yout.cols + neuron] = v;
     }
@@ -107,11 +128,7 @@ __global__ auto __launch_bounds__(kBlockSize, kMinBlocksPerSm<S>)
       }
     }
     if constexpr (S == RowSummary::hash) {
-      // Sum of per-entry hashes of (column, bits), independent of order
-      const std::uint64_t bits = __float_as_uint(v);
-      const auto s = warp_sum(
-          writes ? mix64((static_cast<std::uint64_t>(neuron) << 32) | bits)
-                 : 0);
+      const auto s = warp_sum(writes ? entry_hash(neuron, v) : 0);
       if (lane == 0) {
         partial[k][warp] = s;
       }
@@ -236,7 +253,7 @@ __global__ auto __launch_bounds__(kBlockSize)
       sum += __shfl_xor_sync(0xffffffffu, sum, offset);
     }
   }
-  const float v = sum > 0.0f ? relu(sum + bias, ymax) : 0.0f;
+  const float v = activate(sum, bias, ymax);
   if (computes && lane == 0) {
     yout.values[row * yout.cols + neuron] = v;
   }
@@ -248,10 +265,7 @@ __global__ auto __launch_bounds__(kBlockSize)
     if (lane == 0) {
       any_nonzero[warp] = computes && v != 0.0f;
       if constexpr (S == RowSummary::hash) {
-        const std::uint64_t bits = __float_as_uint(v);
-        partial[warp] =
-            computes ? mix64((static_cast<std::uint64_t>(neuron) << 32) | bits)
-                     : 0;
+        partial[warp] = computes ? entry_hash(neuron, v) : 0;
       }
     }
     __syncthreads();

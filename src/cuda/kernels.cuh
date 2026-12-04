@@ -24,10 +24,10 @@ constexpr auto blocks_for(std::int64_t n) -> unsigned {
 /**
  * @returns the most rows one `launch_ell_relu` call can compute with `k`
  * images per thread: its grid has one y-block per `k` rows, and grid y is
- * capped at 65535
+ * capped at `kMaxGridY` (config.hpp)
  */
 constexpr auto max_rows_per_launch(int k) -> std::int64_t {
-  return std::int64_t{65535} * k;
+  return std::int64_t{kMaxGridY} * k;
 }
 
 /**

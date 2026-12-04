@@ -33,9 +33,13 @@ constexpr auto supported_images_per_thread(int k) -> bool {
   return false;
 }
 
+/// CUDA's limit on `gridDim.y`. Defined here rather than in kernels.cuh so
+/// that option validation, which is plain C++, can use it.
+inline constexpr int kMaxGridY = 65535;
+
 /// The largest `cuda.warp_rows`: the warp kernel's grid has one y-block per
 /// row
-inline constexpr int kMaxWarpRows = 65535;
+inline constexpr int kMaxWarpRows = kMaxGridY;
 
 struct CudaOptions {
   /// Where CSR inputs are converted to dense images and ELL weights
