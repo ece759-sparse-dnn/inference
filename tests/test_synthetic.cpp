@@ -442,6 +442,54 @@ TEST(SyntheticNetworks, CudaCoarseningMatchesReferenceForEveryK) {
   }
 }
 
+TEST(SyntheticNetworks, CudaWarpKernelMatchesReference) {
+  // Widths below, at and above one warp's 32 lanes; 300 neurons leave a
+  // partial block of warps. Repeated images give dedup rows to merge.
+  const RandomCase cases[] = {
+      kRandomCases[2],
+      kRandomCases[3],
+      {"n80_width40", 80, 40, 10, 61, 30, 50, -3.0f, 2.0f, 13}};
+  // (compact_after, compact_every, dedup_every, compact_on)
+  const std::tuple<int, int, int, sdnn::Where> rows_policies[] = {
+      {0, 0, 0, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::gpu},
+      {0, 0, 1, sdnn::Where::host},
+      {0, 0, 1, sdnn::Where::gpu}};
+  for (const auto &c : cases) {
+    const auto d = with_repeated_images(random_regular(c), 2);
+    const auto expected = reference(d).active;
+    // 1 and 16 switch kernels as rows shrink; the maximum uses only the warp
+    // kernel.
+    for (const int warp_rows : {1, 16, sdnn::kMaxWarpRows}) {
+      for (const int k : {1, 8}) {
+        for (const auto [after, every, dedup, where] : rows_policies) {
+          SCOPED_TRACE(std::string(c.name) +
+                       ", warp_rows = " + std::to_string(warp_rows) +
+                       ", K = " + std::to_string(k) +
+                       ", compact_after = " + std::to_string(after) +
+                       ", compact_every = " + std::to_string(every) +
+                       ", dedup_every = " + std::to_string(dedup) +
+                       (where == sdnn::Where::gpu ? ", compact_on = gpu" : ""));
+          sdnn::InferOptions options;
+          options.cuda.warp_rows = warp_rows;
+          options.cuda.images_per_thread = k;
+          options.cuda.compact_after = after;
+          options.cuda.compact_every = every;
+          options.cuda.compact_on = where;
+          options.cuda.dedup_every = dedup;
+          for (int layers = 0; layers <= c.layers; ++layers) {
+            if (after > 0 && after >= layers) {
+              continue;
+            }
+            EXPECT_EQ(sdnn::infer_cuda(d, layers, options), expected[layers])
+                << "layers = " << layers;
+          }
+        }
+      }
+    }
+  }
+}
+
 TEST(SyntheticNetworks, CudaGpuSetupRejectsIrregularColumns) {
   // Every row has 2 nonzeros, but columns have 3, 2, 2 and 1.
   const Dense w{{1, 1, 0, 0}, {1, 1, 0, 0}, {1, 0, 1, 0}, {0, 0, 1, 1}};

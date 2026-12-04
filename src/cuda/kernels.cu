@@ -204,6 +204,107 @@ auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
   check(cudaGetLastError());
 }
 
+/// Neurons per block in `ell_relu_warp_kernel`, one per warp
+inline constexpr unsigned kWarpsPerBlock = kBlockSize / 32;
+
+template <RowSummary S>
+__global__ auto __launch_bounds__(kBlockSize)
+    ell_relu_warp_kernel(float ymax, float bias, EllView layer,
+                         ActivationsView yin,
+                         ::cuda::std::span<const std::int32_t> in_rows,
+                         ActivationsRef yout,
+                         ::cuda::std::span<std::uint64_t> hashes,
+                         ::cuda::std::span<std::int32_t> active) -> void {
+  const auto row = static_cast<std::int64_t>(blockIdx.y);
+  const unsigned lane = threadIdx.x % 32;
+  const unsigned warp = threadIdx.x / 32;
+  const auto neuron =
+      static_cast<std::int64_t>(blockIdx.x) * kWarpsPerBlock + warp;
+  const bool computes = neuron < layer.rows; // uniform across the warp
+  const std::int64_t in = (in_rows.empty() ? row : in_rows[row]) *
+                          static_cast<std::int64_t>(yin.cols);
+
+  // Lane j sums entries j, j + 32, ..., then a tree reduction gives every
+  // lane the total.
+  float sum = 0.0f;
+  if (computes) {
+    for (auto t = static_cast<std::int32_t>(lane); t < layer.width; t += 32) {
+      const auto i = static_cast<std::int64_t>(t) * layer.rows + neuron;
+      sum += layer.values[i] * yin.values[in + layer.indices[i]];
+    }
+    for (int offset = 16; offset > 0; offset /= 2) {
+      sum += __shfl_xor_sync(0xffffffffu, sum, offset);
+    }
+  }
+  const float v = sum > 0.0f ? relu(sum + bias, ymax) : 0.0f;
+  if (computes && lane == 0) {
+    yout.values[row * yout.cols + neuron] = v;
+  }
+
+  if constexpr (S != RowSummary::none) {
+    __shared__ int any_nonzero[kWarpsPerBlock];
+    [[maybe_unused]] __shared__ std::uint64_t
+        partial[S == RowSummary::hash ? kWarpsPerBlock : 1];
+    if (lane == 0) {
+      any_nonzero[warp] = computes && v != 0.0f;
+      if constexpr (S == RowSummary::hash) {
+        const std::uint64_t bits = __float_as_uint(v);
+        partial[warp] =
+            computes ? mix64((static_cast<std::uint64_t>(neuron) << 32) | bits)
+                     : 0;
+      }
+    }
+    __syncthreads();
+    if (warp == 0) {
+      const bool any =
+          __any_sync(0xffffffffu, lane < kWarpsPerBlock && any_nonzero[lane]);
+      if (lane == 0 && any) {
+        active[row] = 1;
+      }
+      if constexpr (S == RowSummary::hash) {
+        const auto s = warp_sum(lane < kWarpsPerBlock ? partial[lane] : 0);
+        if (lane == 0) {
+          atomicAdd(reinterpret_cast<unsigned long long *>(&hashes[row]),
+                    static_cast<unsigned long long>(s));
+        }
+      }
+    }
+  }
+}
+
+auto launch_ell_relu_warp(RowSummary summary, float ymax, float bias,
+                          EllView layer, ActivationsView yin,
+                          ::cuda::std::span<const std::int32_t> in_rows,
+                          ActivationsRef yout,
+                          ::cuda::std::span<std::uint64_t> hashes,
+                          ::cuda::std::span<std::int32_t> active) -> void {
+  if (yout.rows > kMaxWarpRows) {
+    throw std::invalid_argument("launch_ell_relu_warp: too many rows");
+  }
+  if (yout.rows == 0) {
+    return;
+  }
+  const dim3 grid((static_cast<unsigned>(layer.rows) + kWarpsPerBlock - 1) /
+                      kWarpsPerBlock,
+                  static_cast<unsigned>(yout.rows));
+  const dim3 block(kBlockSize);
+  switch (summary) {
+  case RowSummary::none:
+    ell_relu_warp_kernel<RowSummary::none><<<grid, block>>>(
+        ymax, bias, layer, yin, in_rows, yout, hashes, active);
+    break;
+  case RowSummary::active:
+    ell_relu_warp_kernel<RowSummary::active><<<grid, block>>>(
+        ymax, bias, layer, yin, in_rows, yout, hashes, active);
+    break;
+  case RowSummary::hash:
+    ell_relu_warp_kernel<RowSummary::hash><<<grid, block>>>(
+        ymax, bias, layer, yin, in_rows, yout, hashes, active);
+    break;
+  }
+  check(cudaGetLastError());
+}
+
 __global__ auto active_images_kernel(ActivationsView y,
                                      ::cuda::std::span<std::int32_t> active)
     -> void {

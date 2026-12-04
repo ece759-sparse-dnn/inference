@@ -72,6 +72,20 @@ auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
                      ::cuda::std::span<std::int32_t> active) -> void;
 
 /**
+ * `launch_ell_relu` for few rows: one warp per neuron and row, its lanes
+ * loading the neuron's entries in parallel.
+ *
+ * @throws `std::invalid_argument` if `yout.rows` exceeds `kMaxWarpRows`
+ * (config.hpp), or if the launch fails
+ */
+auto launch_ell_relu_warp(RowSummary summary, float ymax, float bias,
+                          EllView layer, ActivationsView yin,
+                          ::cuda::std::span<const std::int32_t> in_rows,
+                          ActivationsRef yout,
+                          ::cuda::std::span<std::uint64_t> hashes,
+                          ::cuda::std::span<std::int32_t> active) -> void;
+
+/**
  * Determines which images are still active.
  *
  * @param `y`       the desired activations matrix

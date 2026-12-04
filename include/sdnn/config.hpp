@@ -33,6 +33,10 @@ constexpr auto supported_images_per_thread(int k) -> bool {
   return false;
 }
 
+/// The largest `cuda.warp_rows`: the warp kernel's grid has one y-block per
+/// row
+inline constexpr int kMaxWarpRows = 65535;
+
 struct CudaOptions {
   /// Where CSR inputs are converted to dense images and ELL weights
   Where setup = Where::host;
@@ -67,6 +71,10 @@ struct CudaOptions {
 
   /// Whether the dedup interval adapts to how many rows are merged
   bool dedup_backoff = false;
+
+  /// Layers with at most this many rows use one warp per neuron,
+  /// 0 to always use one thread per neuron
+  int warp_rows = 0;
 };
 
 struct PhaseTimes; // sdnn/phases.hpp

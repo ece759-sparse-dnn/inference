@@ -155,10 +155,22 @@ by about layer 30, so later layers compute a single row.
 `cuda.images_per_thread=K` (1, 2, 4 or 8) makes each thread compute one
 neuron for K images, reusing each loaded weight K times. Results are bitwise
 identical for every K. Presets: `cuda_coarse` (K = 4) and `cuda_coarse_dedup`
-(K = 8 with `cuda_dedup_auto` and `compact_on=gpu`).
+(K = 8 with `cuda_dedup_auto`, `compact_on=gpu` and `warp_rows=8`).
 
 ```bash
 ./build/cuda-euler/apps/sdnn_run --backend cuda --set cuda.images_per_thread=8
+```
+
+## CUDA few-row kernel
+
+`cuda.warp_rows=R` computes layers with at most R rows with one warp per
+neuron instead of one thread, so a neuron's entries load in parallel. Once
+dedup leaves a few rows, the thread kernel runs only `neurons / 256` blocks
+and is latency bound. The warp kernel sums in a different order; all rows of
+a layer use the same kernel, so dedup is unaffected.
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda_dedup_auto --set cuda.warp_rows=8 --size 1024 --layers 1920
 ```
 
 ## CUDA GPU-side setup
@@ -228,6 +240,7 @@ labels a run with an option it ignored.
 | `cuda.compact_on` | `cuda*` | `host` or `gpu`: where the compacted row list is built |
 | `cuda.dedup_every` | `cuda*` | merge identical rows every K layers; 0 disables |
 | `cuda.dedup_backoff` | `cuda*` | `0` or `1`: adapt the dedup interval |
+| `cuda.warp_rows` | `cuda*` | layers with at most this many rows use one warp per neuron; 0 disables |
 
 Every key accepts its default (`host`, `0`, `ell`, `1`, ...). Values for
 optimizations that haven't landed yet parse but are rejected as not

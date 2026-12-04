@@ -12,6 +12,7 @@ cuda --set cuda.setup=gpu                                   # B1
 cuda_compact8 --set cuda.compact_every=8                    # C1
 cuda_compact8 --set cuda.compact_on=gpu                     # C2
 cuda --set cuda.dedup_every=1 --set cuda.dedup_backoff=1    # dedup
+cuda_dedup_auto --set cuda.warp_rows=8                      # few-row kernel
 
 # best - X (the cuda_best preset lands in F1)
 # cuda_best

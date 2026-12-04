@@ -113,6 +113,8 @@ void set_option(InferOptions &options, std::string_view key,
     cuda.dedup_every = parse_int(key, value, 0);
   } else if (key == "cuda.dedup_backoff") {
     cuda.dedup_backoff = parse_bool(key, value);
+  } else if (key == "cuda.warp_rows") {
+    cuda.warp_rows = parse_int(key, value, 0);
   } else {
     throw std::invalid_argument("unknown option '" + std::string(key) + "'");
   }
@@ -139,6 +141,9 @@ void validate(const CudaOptions &cuda, int layers) {
   }
   if (cuda.dedup_every < 0) {
     fail("dedup_every must not be negative");
+  }
+  if (cuda.warp_rows < 0 || cuda.warp_rows > kMaxWarpRows) {
+    fail("warp_rows must be between 0 and " + std::to_string(kMaxWarpRows));
   }
 }
 

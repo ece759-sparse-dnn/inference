@@ -177,10 +177,17 @@ auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
     }
     const auto summary = summary_for(l + 1);
     compactor.begin_summary(acts.rows(), summary);
-    cuda::launch_ell_relu(per_thread, summary, blocks, d.ymax, d.bias,
-                          weights.layer(l), acts.in(),
-                          compactor.take_input_rows(), acts.out(),
-                          compactor.hashes(), compactor.active());
+    if (acts.rows() <= cuda_options.warp_rows) {
+      cuda::launch_ell_relu_warp(summary, d.ymax, d.bias, weights.layer(l),
+                                 acts.in(), compactor.take_input_rows(),
+                                 acts.out(), compactor.hashes(),
+                                 compactor.active());
+    } else {
+      cuda::launch_ell_relu(per_thread, summary, blocks, d.ymax, d.bias,
+                            weights.layer(l), acts.in(),
+                            compactor.take_input_rows(), acts.out(),
+                            compactor.hashes(), compactor.active());
+    }
     acts.swap();
   }
 
