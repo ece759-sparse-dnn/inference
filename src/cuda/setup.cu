@@ -26,10 +26,6 @@ namespace {
 /// (about 32 B per nonzero plus CUB's sort storage).
 constexpr std::size_t kChunkNonzeros = std::size_t{1} << 24;
 
-auto blocks_for(std::size_t n) -> unsigned {
-  return static_cast<unsigned>((n + kBlockSize - 1) / kBlockSize);
-}
-
 /// A device flag that kernels set on malformed input.
 class ErrorFlag {
 public:

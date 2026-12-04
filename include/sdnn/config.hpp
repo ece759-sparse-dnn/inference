@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <array>
 #include <string_view>
 
 namespace sdnn {
@@ -16,6 +17,21 @@ enum class CudaKernel {
   ell,   /**< One thread per (neuron, image group), activations from global */
   tiled, /**< A block stages its images' activations in shared memory */
 };
+
+/// The `cuda.images_per_thread` values the layer kernel is instantiated for
+inline constexpr std::array kImagesPerThread{1, 2, 4, 8};
+
+/**
+ * @returns whether the layer kernel is instantiated for `k` images per thread
+ */
+constexpr auto supported_images_per_thread(int k) -> bool {
+  for (const int supported : kImagesPerThread) {
+    if (k == supported) {
+      return true;
+    }
+  }
+  return false;
+}
 
 struct CudaOptions {
   /// Where CSR inputs are converted to dense images and ELL weights
@@ -74,5 +90,15 @@ struct InferOptions {
  */
 void set_option(InferOptions &options, std::string_view key,
                 std::string_view value);
+
+/**
+ * Checks `cuda` as a whole for a run of `layers` layers: every value in range,
+ * and the options that depend on each other (`compact_every` needs
+ * `compact_after`, which must precede the last layer). Presets skip
+ * `set_option`, so the CUDA backend calls this before every run.
+ *
+ * @throws `std::invalid_argument` naming the first violated rule
+ */
+void validate(const CudaOptions &cuda, int layers);
 
 } // namespace sdnn

@@ -5,7 +5,7 @@ CHTC access point. Jobs run committed code only (`git archive HEAD`).
 
 | Kind | Interactive | What it does | Output |
 | ---- | :---------: | ------------ | ------ |
-| `image` | yes | builds `sdnn.def` into an Apptainer image | `$SDNN_STAGING/sdnn.sif` |
+| `image` | yes | builds `sdnn.def` into an Apptainer image | `$SDNN_STAGING/$SDNN_SIF` (default `sdnn-cu128.sif`) |
 | `data SIZE...` | no | `sdnn-tools fetch` + tar | `$SDNN_STAGING/sdnn-bin-neuronSIZE-vN.tar` |
 | `bench SIZE...` | no | builds for the node's GPU, runs unit tests, benchmarks | `chtc-out/results/results-SIZE-*.tar` |
 | `shell [SIZE]` | yes | GPU node with the code (and dataset) transferred | — |
@@ -86,5 +86,11 @@ Anything left in the job's scratch directory is deleted when you `exit`.
   `python/src/sdnn_tools/constants.py` and re-run `data`. Old tars stay in
   staging under the previous version number until you delete them.
 - **Staging use:** the converted tars total about 47 GB for all four sizes.
-  `sdnn.sif` plus `sdnn.sif.prev` add a few GB.
+  Each image adds a few GB; delete old ones once no job uses them.
+- **Rebuilding the image:** use a new name, never the same file:
+  `SDNN_SIF=sdnn-cu128-v2.sif scripts/chtc/submit.sh image`, then submit with
+  that `SDNN_SIF` (or update the default in `submit.sh`). Jobs fetch the image
+  through OSDF, which caches by path, so an image replaced in place can reach
+  nodes stale and fail with "checksum mismatch"; `build-image.sh` refuses to
+  overwrite for that reason.
 - **Held jobs:** `condor_q -hold -af HoldReason` shows why a job was held.

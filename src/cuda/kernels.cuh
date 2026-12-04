@@ -2,6 +2,8 @@
 
 #include "device_views.cuh"
 
+#include <sdnn/config.hpp>
+
 #include <cuda/std/span>
 
 #include <cstdint>
@@ -12,10 +14,20 @@ namespace sdnn::cuda {
 inline constexpr unsigned kBlockSize = 256;
 
 /**
- * @returns whether `launch_ell_relu` supports `k` images per thread
+ * @returns the blocks of `kBlockSize` threads that cover `n` elements, one
+ * thread each
  */
-constexpr auto supported_images_per_thread(int k) -> bool {
-  return k == 1 || k == 2 || k == 4 || k == 8;
+constexpr auto blocks_for(std::int64_t n) -> unsigned {
+  return static_cast<unsigned>((n + kBlockSize - 1) / kBlockSize);
+}
+
+/**
+ * @returns the most rows one `launch_ell_relu` call can compute with `k`
+ * images per thread: its grid has one y-block per `k` rows, and grid y is
+ * capped at 65535
+ */
+constexpr auto max_rows_per_launch(int k) -> std::int64_t {
+  return std::int64_t{65535} * k;
 }
 
 /**
@@ -38,7 +50,7 @@ enum class RowSummary {
  * whole-program mode requires a template kernel to be launched from the file
  * that defines it.
  *
- * @param `k`              rows per thread: 1, 2, 4 or 8
+ * @param `k`              rows per thread, one of `kImagesPerThread`
  * @param `summary`        what to record about each output row
  * @param `neuron_blocks`  blocks along x: ceil(neurons / `kBlockSize`)
  * @param `ymax`           the ReLU ceiling
@@ -49,8 +61,8 @@ enum class RowSummary {
  * @param `yout`           the buffer to store `yout.rows` computed rows into
  * @param `hashes`         per output row, the row hash
  * @param `active`         per output row, the nonzero flag
- * @throws `std::invalid_argument` for an unsupported `k`, or if the launch
- * fails
+ * @throws `std::invalid_argument` if `k` is not in `kImagesPerThread` or
+ * `yout.rows` exceeds `max_rows_per_launch(k)`, or if the launch fails
  */
 auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
                      float ymax, float bias, EllView layer, ActivationsView yin,
@@ -68,15 +80,6 @@ auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
 __global__ auto active_images_kernel(ActivationsView y,
                                      ::cuda::std::span<std::int32_t> active)
     -> void;
-
-/**
- * @param `src`
- * @param `ids`
- * @param `dst`
- */
-__global__ auto gather_rows_kernel(ActivationsView src,
-                                   ::cuda::std::span<const std::int32_t> ids,
-                                   ActivationsRef dst) -> void;
 
 /**
  * Compares each row with its dedup candidate bit for bit. `equal[r]` is 1 if

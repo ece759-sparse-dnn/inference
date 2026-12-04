@@ -37,26 +37,15 @@ struct MaxOp {
   }
 };
 
-} // namespace detail
-
-/**
- * @returns the sorted indices of the rows of `y` with any nonzero value
- * @throws if a launch or copy fails
- */
-inline auto active_rows(ActivationsView y) -> std::vector<std::int32_t> {
-  DeviceBuffer<std::int32_t> flags(y.rows);
-  active_images_kernel<<<y.rows, kBlockSize>>>(y, flags.span());
-  check(cudaGetLastError());
-  std::vector<std::int32_t> active(y.rows);
-  flags.download(active);
-  std::vector<std::int32_t> ids;
-  for (std::int32_t i = 0; i < y.rows; ++i) {
-    if (active[i]) {
-      ids.push_back(i);
-    }
-  }
-  return ids;
+/// The summed element sizes of the `DeviceBuffer` types `Buffers`. Defined
+/// outside `RowCompactor`: a constexpr call inside the class body can't use a
+/// member function defined later in it.
+template <typename... Buffers>
+constexpr auto element_bytes() -> std::size_t {
+  return (sizeof(typename Buffers::value_type) + ...);
 }
+
+} // namespace detail
 
 /**
  * Shrinks the rows of a `DeviceActivations` during inference. `compact` drops
@@ -69,18 +58,21 @@ inline auto active_rows(ActivationsView y) -> std::vector<std::int32_t> {
  *
  * With `Where::gpu`, rows are grouped on the device and each step copies back
  * only the new row count.
+ *
+ * Allocates once for up to `capacity` images; `reset` starts each batch.
  */
 class RowCompactor {
 public:
   /**
-   * @param `images`  the number of rows inference starts with
-   * @param `where`   where the kept rows are chosen
+   * Allocates for up to `capacity` images and starts a pass over all of them.
+   *
+   * @param `capacity`  the most rows a pass starts with (the batch size)
+   * @param `where`     where the kept rows are chosen
    * @throws if allocation fails
    */
-  explicit RowCompactor(std::int32_t images, Where where = Where::host)
-      : on_gpu_{where == Where::gpu}, images_{images},
-        capacity_{static_cast<std::size_t>(images)},
-        row_of_image_(on_gpu_ ? 0 : capacity_), active_{capacity_},
+  explicit RowCompactor(std::int32_t capacity, Where where = Where::host)
+      : on_gpu_{where == Where::gpu},
+        capacity_{static_cast<std::size_t>(capacity)}, active_{capacity_},
         hashes_{capacity_}, candidates_{capacity_}, equal_{capacity_},
         keep_{capacity_}, gpu_rows_{on_gpu_ ? capacity_ : 0},
         sorted_hashes_{gpu_rows_}, iota_{gpu_rows_}, sorted_rows_{gpu_rows_},
@@ -88,15 +80,61 @@ public:
         position_{gpu_rows_}, remap_{gpu_rows_},
         device_row_of_image_{gpu_rows_} {
     if (!on_gpu_) {
-      std::iota(row_of_image_.begin(), row_of_image_.end(), 0);
-      return;
+      row_of_image_.reserve(capacity_);
+    } else if (capacity > 0) {
+      // The sort's values: row numbers, the same for every pass.
+      iota_kernel<<<blocks_for(capacity), kBlockSize>>>(capacity, iota_.span());
+      check(cudaGetLastError());
+      reserve_temp(capacity);
     }
-    iota_kernel<<<blocks_for(images_), kBlockSize>>>(images_, iota_.span());
-    check(cudaGetLastError());
-    iota_kernel<<<blocks_for(images_), kBlockSize>>>(
-        images_, device_row_of_image_.span());
-    check(cudaGetLastError());
-    reserve_temp(images_);
+    reset(capacity);
+  }
+
+  /**
+   * Device bytes per image of capacity, for sizing batches: the per-row
+   * buffers allocated for `where`, plus the alternate key and value buffers
+   * CUB's radix sort keeps in its temporary storage on the GPU path. The
+   * rest of that storage is a few KB, left to the batch planner's slack.
+   */
+  static constexpr auto bytes_per_row(Where where) -> std::size_t {
+    // Every buffer of `capacity_` or `gpu_rows_` elements must be listed.
+    const auto both =
+        detail::element_bytes<decltype(active_), decltype(hashes_),
+                              decltype(candidates_), decltype(equal_),
+                              decltype(keep_)>();
+    const auto gpu =
+        detail::element_bytes<decltype(sorted_hashes_), decltype(iota_),
+                              decltype(sorted_rows_), decltype(run_start_),
+                              decltype(run_first_), decltype(heads_),
+                              decltype(position_), decltype(remap_),
+                              decltype(device_row_of_image_)>() +
+        sizeof(decltype(hashes_)::value_type) +
+        sizeof(decltype(iota_)::value_type);
+    return where == Where::gpu ? both + gpu : both;
+  }
+
+  /**
+   * Starts a pass over `images` rows, each its own image, forgetting every
+   * earlier compaction and dedup. Allocates nothing.
+   *
+   * @throws `std::out_of_range` if `images` is negative or exceeds the
+   * capacity; throws if a launch fails
+   */
+  auto reset(std::int32_t images) -> void {
+    if (images < 0 || static_cast<std::size_t>(images) > capacity_) {
+      throw std::out_of_range("more images than the compactor holds");
+    }
+    images_ = images;
+    kept_ = 0;
+    pending_ = false;
+    if (!on_gpu_) {
+      row_of_image_.resize(static_cast<std::size_t>(images));
+      std::iota(row_of_image_.begin(), row_of_image_.end(), 0);
+    } else if (images > 0) {
+      iota_kernel<<<blocks_for(images), kBlockSize>>>(
+          images, device_row_of_image_.span());
+      check(cudaGetLastError());
+    }
   }
 
   /**
@@ -180,14 +218,7 @@ public:
    * @returns the sorted indices of the active rows
    */
   auto flagged_rows(std::int32_t rows) -> std::vector<std::int32_t> {
-    const auto active = download_active(rows);
-    std::vector<std::int32_t> ids;
-    for (std::int32_t r = 0; r < rows; ++r) {
-      if (active[r]) {
-        ids.push_back(r);
-      }
-    }
-    return ids;
+    return rows::compaction(download_active(rows)).keep;
   }
 
   /**
@@ -225,13 +256,9 @@ private:
     if (!on_gpu_) {
       return row_of_image_;
     }
-    std::vector<std::int32_t> row_of_image(capacity_);
+    std::vector<std::int32_t> row_of_image(static_cast<std::size_t>(images_));
     device_row_of_image_.download_prefix(row_of_image);
     return row_of_image;
-  }
-
-  static auto blocks_for(std::int64_t n) -> unsigned {
-    return static_cast<unsigned>((n + kBlockSize - 1) / kBlockSize);
   }
 
   auto download_active(std::int32_t rows) -> std::vector<std::int32_t> {
@@ -369,9 +396,11 @@ private:
   }
 
   bool on_gpu_;
-  std::int32_t images_;
-  std::size_t capacity_;
+  std::size_t capacity_;  /**< The most images a pass can start with */
+  std::int32_t images_ = 0; /**< The images in the current pass */
 
+  // Device buffers sized `capacity_` (or `gpu_rows_`): list each one in
+  // `bytes_per_row`, or auto batching overcommits memory.
   std::vector<std::int32_t> row_of_image_; /**< Host path: image to row */
   DeviceBuffer<std::int32_t> active_;      /**< Nonzero flag per row */
   DeviceBuffer<std::uint64_t> hashes_;     /**< Hash per row */

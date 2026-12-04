@@ -14,7 +14,8 @@
 #   SIZE   1024 | 4096 | 16384 | 65536
 #
 # Required: SDNN_STAGING, your /staging directory (e.g. /staging/u/username).
-# Optional: SDNN_SIF (image name in SDNN_STAGING, default sdnn.sif)
+# Optional: SDNN_SIF (image name in SDNN_STAGING, default sdnn-cu128.sif;
+#           a rebuilt image needs a new name, see build-image.sh)
 #   bench only: DEPTHS="120 480 1920"  REPS=3  BACKENDS="cuda"  CPUS=8
 #               SDNN_ARGS="--set KEY=VALUE --warmup 1"  (extra sdnn_run flags,
 #               no single quotes)
@@ -52,7 +53,7 @@ esac
 
 staging=${SDNN_STAGING:?set SDNN_STAGING to your /staging directory, e.g. /staging/u/username}
 staging=${staging%/}
-sif=${SDNN_SIF:-sdnn.sif}
+sif=${SDNN_SIF:-sdnn-cu128.sif}
 [[ $PWD == /home/* ]] || echo "warning: CHTC expects jobs to be submitted from /home, not $PWD" >&2
 [[ -d $staging ]] || die "no $staging; request a /staging directory from CHTC first"
 command -v condor_submit >/dev/null 2>&1 || die "condor_submit not found; run this on a CHTC access point"

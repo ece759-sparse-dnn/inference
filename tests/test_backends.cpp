@@ -290,6 +290,40 @@ TEST(SetOption, PendingOptimizationsAreRejected) {
   }
 }
 
+TEST(Validate, AcceptsDefaultsAndEveryPreset) {
+  EXPECT_NO_THROW(sdnn::validate({}, 0));
+  EXPECT_NO_THROW(sdnn::validate({.compact_after = 8, .compact_every = 4}, 9));
+  for (const auto &backend : sdnn::backends()) {
+    EXPECT_NO_THROW(sdnn::validate(backend.preset.cuda, 120)) << backend.name;
+  }
+}
+
+// One case per rule; each breaks only that rule.
+TEST(Validate, RejectsEachRule) {
+  struct Case {
+    const char *rule;
+    sdnn::CudaOptions cuda;
+    int layers;
+  };
+  const Case cases[] = {
+      {"negative batch", {.batch = -1}, 10},
+      {"images_per_thread 3", {.images_per_thread = 3}, 10},
+      {"images_per_thread 0", {.images_per_thread = 0}, 10},
+      {"negative compact_after", {.compact_after = -1}, 10},
+      {"compact_after at the last layer", {.compact_after = 10}, 10},
+      {"compact_after past the last layer", {.compact_after = 11}, 10},
+      {"compact_every without compact_after", {.compact_every = 2}, 10},
+      {"negative compact_every",
+       {.compact_after = 2, .compact_every = -1},
+       10},
+      {"negative dedup_every", {.dedup_every = -1}, 10},
+  };
+  for (const auto &c : cases) {
+    EXPECT_THROW(sdnn::validate(c.cuda, c.layers), std::invalid_argument)
+        << c.rule;
+  }
+}
+
 TEST(Accepts, MatchesOptionGroup) {
   EXPECT_TRUE(sdnn::accepts(kGpuLike, "cuda.compact_after"));
   EXPECT_FALSE(sdnn::accepts(kGpuLike, "cudax.compact_after"));

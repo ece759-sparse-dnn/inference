@@ -1,0 +1,11 @@
+# Then-vs-now check for a code change: run with COMPARE=REV so both builds
+# share one GPU (see README "Comparing two commits"). Small and quick; add
+# lines for whatever the change touches.
+sizes 1024
+layers 120
+cuda
+cuda_compact8
+# Many batches (60 at 1024 neurons): per-batch costs such as RowCompactor
+# setup show up in its "upload" phase.
+cuda --set cuda.batch=1000
+cuda_compact8 --set cuda.batch=1000
