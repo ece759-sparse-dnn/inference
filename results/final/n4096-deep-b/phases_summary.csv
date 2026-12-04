@@ -1,0 +1,13 @@
+neurons,layers,backend,phase,median_ms
+4096,1920,cuda_best+cuda.dedup_every=0,init,0.00056
+4096,1920,cuda_best+cuda.dedup_every=0,upload,157.803
+4096,1920,cuda_best+cuda.dedup_every=0,convert,128.877
+4096,1920,cuda_best+cuda.dedup_every=0,layers,56231.3
+4096,1920,cuda_best+cuda.dedup_every=0,result,0.262496
+4096,1920,cuda_best+cuda.dedup_every=0,total,56527.1
+4096,1920,cuda+cuda.images_per_thread=8,init,0.00055
+4096,1920,cuda+cuda.images_per_thread=8,upload,125.035
+4096,1920,cuda+cuda.images_per_thread=8,convert,1351.96
+4096,1920,cuda+cuda.images_per_thread=8,layers,56372.6
+4096,1920,cuda+cuda.images_per_thread=8,result,0.289792
+4096,1920,cuda+cuda.images_per_thread=8,total,57858.8

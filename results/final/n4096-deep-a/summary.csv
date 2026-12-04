@@ -1,0 +1,3 @@
+neurons,layers,backend,seconds,edges_per_second,speedup_vs_baseline,speedup_vs_parent,runs
+4096,1920,cuda+cuda.setup=gpu,92.0635,164011719547.9207,1.0105839990875862,1.0105839990875862,1
+4096,1920,cuda,93.0379,162294000000.0,1.0,,1

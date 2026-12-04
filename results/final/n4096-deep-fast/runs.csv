@@ -1,0 +1,11 @@
+backend,neurons,layers,images,threads,seconds,edges_per_second,pass
+cuda_best+cuda.images_per_thread=1,4096,1920,60000,1,0.477786,3.1603e+13,true
+cuda_dedup_auto+cuda.warp_rows=8,4096,1920,60000,1,1.63429,9.23917e+12,true
+cuda_best,4096,1920,60000,1,0.376963,4.00557e+13,true
+cuda_best+cuda.warp_rows=0,4096,1920,60000,1,0.385785,3.91397e+13,true
+cuda_dedup_auto,4096,1920,60000,1,1.64505,9.17873e+12,true
+cuda_best+cuda.setup=host,4096,1920,60000,1,1.53343,9.8469e+12,true
+cuda_compact8+cuda.compact_on=gpu,4096,1920,60000,1,6.29404,2.39901e+12,true
+cuda_compact8+cuda.compact_every=8,4096,1920,60000,1,4.53899,3.32662e+12,true
+cuda_best+cuda.compact_on=host,4096,1920,60000,1,0.383175,3.94063e+13,true
+cuda_compact8,4096,1920,60000,1,6.31563,2.39081e+12,true
