@@ -56,6 +56,12 @@ struct CudaOptions {
   /// The layer kernel
   CudaKernel kernel = CudaKernel::ell;
 
+  /// With `kernel = tiled`, layers whose tiled grid (one block per
+  /// `images_per_thread` rows) would have fewer blocks than this use the ell
+  /// kernel instead, which keeps the GPU busy once compaction or dedup leaves
+  /// few rows. 0 for one block per SM; 1 to always use the tiled kernel.
+  int tiled_min_blocks = 0;
+
   /// Images each thread computes (thread coarsening)
   int images_per_thread = 1;
 
