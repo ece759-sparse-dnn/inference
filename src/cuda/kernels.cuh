@@ -6,6 +6,7 @@
 
 #include <cuda/std/span>
 
+#include <cstddef>
 #include <cstdint>
 
 namespace sdnn::cuda {
@@ -84,6 +85,43 @@ auto launch_ell_relu_warp(RowSummary summary, float ymax, float bias,
                           ActivationsRef yout,
                           ::cuda::std::span<std::uint64_t> hashes,
                           ::cuda::std::span<std::int32_t> active) -> void;
+
+/// Threads per block in the tiled layer kernel. Its threads stride over all
+/// neurons, so a larger block spreads one tile load over more threads.
+inline constexpr unsigned kTiledBlockSize = 512;
+
+/**
+ * @returns the dynamic shared memory the tiled kernel uses: `k` input rows
+ * of `neurons` floats
+ */
+constexpr auto tiled_shared_bytes(int k, std::int32_t neurons) -> std::size_t {
+  return static_cast<std::size_t>(k) * static_cast<std::size_t>(neurons) *
+         sizeof(float);
+}
+
+/**
+ * Checks that the tiled kernel's tile of `k` rows of `neurons` floats fits in
+ * the current device's shared memory, so a run fails before doing any work.
+ *
+ * @throws `std::invalid_argument` naming the needed and available memory
+ */
+auto check_tiled_fits(int k, std::int32_t neurons) -> void;
+
+/**
+ * `launch_ell_relu` with the tiled kernel (`cuda.kernel=tiled`): each block
+ * owns `k` rows, copies their input rows into shared memory once, and its
+ * threads loop over all neurons, so the activation gathers hit shared memory.
+ * Output is bitwise identical to `launch_ell_relu`.
+ *
+ * @throws `std::invalid_argument` if `k` is not in `kImagesPerThread` or the
+ * tile doesn't fit (see `check_tiled_fits`), or if the launch fails
+ */
+auto launch_ell_relu_tiled(int k, RowSummary summary, float ymax, float bias,
+                           EllView layer, ActivationsView yin,
+                           ::cuda::std::span<const std::int32_t> in_rows,
+                           ActivationsRef yout,
+                           ::cuda::std::span<std::uint64_t> hashes,
+                           ::cuda::std::span<std::int32_t> active) -> void;
 
 /**
  * Determines which images are still active.

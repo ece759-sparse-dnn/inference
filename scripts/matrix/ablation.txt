@@ -7,7 +7,7 @@ cuda_compact8
 
 # baseline + X
 cuda --set cuda.images_per_thread=4                         # A1
-# cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2
+cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4   # A2
 cuda --set cuda.setup=gpu                                   # B1
 cuda_compact8 --set cuda.compact_every=8                    # C1
 cuda_compact8 --set cuda.compact_on=gpu                     # C2
