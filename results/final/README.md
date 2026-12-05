@@ -23,3 +23,15 @@ with `REPEAT=3` for `n4096-deep-a` and `n4096-deep-b` (one baseline run at
 ```bash
 python3 scripts/ablation_table.py results/final/n* > results/final/ablation.md
 ```
+
+The other directories hold what `scripts/plot_results.py` reads and writes
+(commands in the main README's Results section):
+
+- `rows/`: active images and distinct rows after every layer, from
+  `scripts/row_profile.py` (checked against the truth at 120/480/1920 layers).
+- `profile/`: `cuda_best` per-layer GPU time at 1920 layers from an nsys trace
+  (`scripts/nsys_layers.py`), `ncu` memory traffic of layer 2 at 4096 neurons
+  for K = 1 and 8, and how many cache lines each layer's gathers touch
+  (`scripts/gather_spread.py`, from the weights alone). The GPU measurements
+  ran on the same RTX 4000 Ada (`node.txt`).
+- `figures/`: the plots.
