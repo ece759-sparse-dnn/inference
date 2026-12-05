@@ -10,7 +10,8 @@
   scripts/gather_spread.py).
 
 Kernel time is the layers + compact + dedup phases from summarize_matrix.py's
-phases_summary.csv.
+phases_summary.csv in the n*/ directories only: the main ablation run.
+tiled/ (the tiled kernel, which cuda_best leaves out) isn't plotted.
 
 Usage, from python/:
     uv run --group plots python ../scripts/plot_results.py ../results/final

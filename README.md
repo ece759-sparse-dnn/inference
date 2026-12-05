@@ -233,8 +233,11 @@ host too.
 
 `cuda_best` turns on every optimization that helps: GPU setup, K = 8,
 dedup every layer with backoff and the row list built on the GPU, and the
-few-row kernel for layers with at most 8 rows. `results/final/` has it and
-each ablation configuration at 1024 and 4096 neurons and every depth.
+few-row kernel for layers with at most 8 rows. It leaves out the tiled
+kernel, whose tile doesn't fit in shared memory at 16384 neurons and up; add
+it with `--set cuda.kernel=tiled --set cuda.images_per_thread=4` where it fits.
+`results/final/` has `cuda_best` and each ablation configuration at 1024 and
+4096 neurons and every depth.
 
 ```bash
 ./build/cuda-euler/apps/sdnn_run --backend cuda_best --size 1024 --layers 1920
@@ -258,7 +261,10 @@ also counts upload, conversion and copying the result back.
 Taking one optimization out of `cuda_best` (`results/final/ablation.md`)
 slows its kernel time by 30–682× for dedup, 2.0–2.4× for coarsening, 1.1–1.7×
 for GPU compaction and up to 1.5× for the few-row kernel. GPU setup leaves
-kernel time alone and saves 2.0–4.1× end to end.
+kernel time alone and saves 2.0–4.1× end to end. Adding the tiled kernel
+(K = 4) to `cuda_best` speeds up its kernel time 1.33–1.41× at 4096 neurons
+and changes nothing at 1024 (`results/final/tiled/`, a later job on the same
+GPU model).
 
 ![Kernel time against depth](results/final/figures/kernel_vs_depth.png)
 
@@ -282,7 +288,7 @@ What remains is the first 15 layers: 56% of the GPU time at 1024 neurons and
 cache lines in layers 1–8 and in about 19 in layers 9–20, the ones measured
 (`results/final/profile/gather_spread_*.csv`). That matches layer 9 taking
 4.5× as long as layer 8 despite having fewer rows. Staging rows in shared
-memory, the planned tiled kernel (#22), targets these scattered loads.
+memory, as the tiled kernel does, targets these scattered loads.
 
 Thread coarsening loads each weight once for 8 rows instead of once per row.
 One full layer at 4096 neurons (layer 2, 60,000 rows, `ncu`):

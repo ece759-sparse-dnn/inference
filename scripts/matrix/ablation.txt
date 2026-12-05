@@ -22,3 +22,7 @@ cuda_best --set cuda.setup=host                             # B1 GPU setup
 cuda_best --set cuda.compact_on=host                        # C2 GPU compaction
 cuda_best --set cuda.dedup_every=0                          # dedup
 cuda_best --set cuda.warp_rows=0                            # few-row kernel
+
+# best + X: optimizations cuda_best leaves out because they don't work at every
+# size (a tile of K rows must fit in shared memory)
+cuda_best --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2 tiled kernel
