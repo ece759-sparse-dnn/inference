@@ -27,7 +27,8 @@ std::span<const Backend> backends() {
        {.cuda = {.images_per_thread = 8,
                  .compact_on = Where::gpu,
                  .dedup_every = 1,
-                 .dedup_backoff = true}}},
+                 .dedup_backoff = true,
+                 .warp_rows = 8}}},
 #endif
   };
   return all;

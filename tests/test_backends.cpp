@@ -215,6 +215,8 @@ TEST(SetOption, ParsesInteger) {
   EXPECT_EQ(options.cuda.dedup_every, 2);
   sdnn::set_option(options, "cuda.dedup_backoff", "on");
   EXPECT_TRUE(options.cuda.dedup_backoff);
+  sdnn::set_option(options, "cuda.warp_rows", "64");
+  EXPECT_EQ(options.cuda.warp_rows, 64);
 }
 
 TEST(SetOption, ImagesPerThreadMustBeInstantiated) {
@@ -272,6 +274,7 @@ TEST(SetOption, DefaultsAreAccepted) {
   sdnn::set_option(options, "cuda.compact_on", "host");
   sdnn::set_option(options, "cuda.dedup_every", "0");
   sdnn::set_option(options, "cuda.dedup_backoff", "0");
+  sdnn::set_option(options, "cuda.warp_rows", "0");
   EXPECT_EQ(options.cuda.setup, sdnn::Where::host);
   EXPECT_EQ(options.cuda.kernel, sdnn::CudaKernel::ell);
   EXPECT_FALSE(options.cuda.stream_weights);
@@ -316,6 +319,8 @@ TEST(Validate, RejectsEachRule) {
        {.compact_after = 2, .compact_every = -1},
        10},
       {"negative dedup_every", {.dedup_every = -1}, 10},
+      {"negative warp_rows", {.warp_rows = -1}, 10},
+      {"warp_rows past one grid", {.warp_rows = sdnn::kMaxWarpRows + 1}, 10},
   };
   for (const auto &c : cases) {
     EXPECT_THROW(sdnn::validate(c.cuda, c.layers), std::invalid_argument)

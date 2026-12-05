@@ -25,6 +25,27 @@ __device__ auto mix64(std::uint64_t x) -> std::uint64_t {
   return x ^ (x >> 31);
 }
 
+/**
+ * The layer output for pre-activation `sum`. Every layer kernel must use
+ * this, so all of them agree with the reference bit for bit.
+ *
+ * @returns `sum` plus `bias` through ReLU, or 0 if `sum` is not positive
+ */
+__device__ auto activate(float sum, float bias, float ymax) -> float {
+  return sum > 0.0f ? relu(sum + bias, ymax) : 0.0f;
+}
+
+/**
+ * A row's dedup hash is the sum of this over its entries, so it doesn't
+ * depend on the order the entries are computed in.
+ *
+ * @returns the hash of output entry (`neuron`, `v`)
+ */
+__device__ auto entry_hash(std::int64_t neuron, float v) -> std::uint64_t {
+  return mix64((static_cast<std::uint64_t>(neuron) << 32) |
+               __float_as_uint(v));
+}
+
 /// Sums `v` over the warp; the result is valid in lane 0.
 __device__ auto warp_sum(std::uint64_t v) -> std::uint64_t {
   for (int offset = 16; offset > 0; offset /= 2) {
@@ -96,7 +117,7 @@ __global__ auto __launch_bounds__(kBlockSize, kMinBlocksPerSm<S>)
 #pragma unroll
   for (int k = 0; k < K; ++k) {
     const bool writes = computes && first + k < rows;
-    const float v = sum[k] > 0.0f ? relu(sum[k] + bias, ymax) : 0.0f;
+    const float v = activate(sum[k], bias, ymax);
     if (writes) {
       yout.values[(first + k) * yout.cols + neuron] = v;
     }
@@ -107,11 +128,7 @@ __global__ auto __launch_bounds__(kBlockSize, kMinBlocksPerSm<S>)
       }
     }
     if constexpr (S == RowSummary::hash) {
-      // Sum of per-entry hashes of (column, bits), independent of order
-      const std::uint64_t bits = __float_as_uint(v);
-      const auto s = warp_sum(
-          writes ? mix64((static_cast<std::uint64_t>(neuron) << 32) | bits)
-                 : 0);
+      const auto s = warp_sum(writes ? entry_hash(neuron, v) : 0);
       if (lane == 0) {
         partial[k][warp] = s;
       }
@@ -199,6 +216,104 @@ auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
   case 8:
     launch_k<8>(summary, grid, ymax, bias, layer, yin, in_rows, yout, hashes,
                 active);
+    break;
+  }
+  check(cudaGetLastError());
+}
+
+/// Neurons per block in `ell_relu_warp_kernel`, one per warp
+inline constexpr unsigned kWarpsPerBlock = kBlockSize / 32;
+
+template <RowSummary S>
+__global__ auto __launch_bounds__(kBlockSize)
+    ell_relu_warp_kernel(float ymax, float bias, EllView layer,
+                         ActivationsView yin,
+                         ::cuda::std::span<const std::int32_t> in_rows,
+                         ActivationsRef yout,
+                         ::cuda::std::span<std::uint64_t> hashes,
+                         ::cuda::std::span<std::int32_t> active) -> void {
+  const auto row = static_cast<std::int64_t>(blockIdx.y);
+  const unsigned lane = threadIdx.x % 32;
+  const unsigned warp = threadIdx.x / 32;
+  const auto neuron =
+      static_cast<std::int64_t>(blockIdx.x) * kWarpsPerBlock + warp;
+  const bool computes = neuron < layer.rows; // uniform across the warp
+  const std::int64_t in = (in_rows.empty() ? row : in_rows[row]) *
+                          static_cast<std::int64_t>(yin.cols);
+
+  // Lane j sums entries j, j + 32, ..., then a tree reduction gives every
+  // lane the total.
+  float sum = 0.0f;
+  if (computes) {
+    for (auto t = static_cast<std::int32_t>(lane); t < layer.width; t += 32) {
+      const auto i = static_cast<std::int64_t>(t) * layer.rows + neuron;
+      sum += layer.values[i] * yin.values[in + layer.indices[i]];
+    }
+    for (int offset = 16; offset > 0; offset /= 2) {
+      sum += __shfl_xor_sync(0xffffffffu, sum, offset);
+    }
+  }
+  const float v = activate(sum, bias, ymax);
+  if (computes && lane == 0) {
+    yout.values[row * yout.cols + neuron] = v;
+  }
+
+  if constexpr (S != RowSummary::none) {
+    __shared__ int any_nonzero[kWarpsPerBlock];
+    [[maybe_unused]] __shared__ std::uint64_t
+        partial[S == RowSummary::hash ? kWarpsPerBlock : 1];
+    if (lane == 0) {
+      any_nonzero[warp] = computes && v != 0.0f;
+      if constexpr (S == RowSummary::hash) {
+        partial[warp] = computes ? entry_hash(neuron, v) : 0;
+      }
+    }
+    __syncthreads();
+    if (warp == 0) {
+      const bool any =
+          __any_sync(0xffffffffu, lane < kWarpsPerBlock && any_nonzero[lane]);
+      if (lane == 0 && any) {
+        active[row] = 1;
+      }
+      if constexpr (S == RowSummary::hash) {
+        const auto s = warp_sum(lane < kWarpsPerBlock ? partial[lane] : 0);
+        if (lane == 0) {
+          atomicAdd(reinterpret_cast<unsigned long long *>(&hashes[row]),
+                    static_cast<unsigned long long>(s));
+        }
+      }
+    }
+  }
+}
+
+auto launch_ell_relu_warp(RowSummary summary, float ymax, float bias,
+                          EllView layer, ActivationsView yin,
+                          ::cuda::std::span<const std::int32_t> in_rows,
+                          ActivationsRef yout,
+                          ::cuda::std::span<std::uint64_t> hashes,
+                          ::cuda::std::span<std::int32_t> active) -> void {
+  if (yout.rows > kMaxWarpRows) {
+    throw std::invalid_argument("launch_ell_relu_warp: too many rows");
+  }
+  if (yout.rows == 0) {
+    return;
+  }
+  const dim3 grid((static_cast<unsigned>(layer.rows) + kWarpsPerBlock - 1) /
+                      kWarpsPerBlock,
+                  static_cast<unsigned>(yout.rows));
+  const dim3 block(kBlockSize);
+  switch (summary) {
+  case RowSummary::none:
+    ell_relu_warp_kernel<RowSummary::none><<<grid, block>>>(
+        ymax, bias, layer, yin, in_rows, yout, hashes, active);
+    break;
+  case RowSummary::active:
+    ell_relu_warp_kernel<RowSummary::active><<<grid, block>>>(
+        ymax, bias, layer, yin, in_rows, yout, hashes, active);
+    break;
+  case RowSummary::hash:
+    ell_relu_warp_kernel<RowSummary::hash><<<grid, block>>>(
+        ymax, bias, layer, yin, in_rows, yout, hashes, active);
     break;
   }
   check(cudaGetLastError());
