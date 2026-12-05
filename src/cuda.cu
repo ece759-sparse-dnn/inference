@@ -138,7 +138,8 @@ auto batch_size(const CudaOptions &cuda, const Csr &images, int per_thread)
 auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
                  cuda::DeviceActivations &acts, cuda::RowCompactor &compactor,
                  std::size_t num_layers, const CudaOptions &cuda_options,
-                 cuda::PhaseTimeline &timeline) -> std::vector<std::int32_t> {
+                 std::int64_t tiled_min_blocks, cuda::PhaseTimeline &timeline)
+    -> std::vector<std::int32_t> {
   const auto per_thread = cuda_options.images_per_thread;
   compactor.reset(acts.rows());
 
@@ -182,6 +183,13 @@ auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
                                  acts.in(), compactor.take_input_rows(),
                                  acts.out(), compactor.hashes(),
                                  compactor.active());
+    } else if (cuda_options.kernel == CudaKernel::tiled &&
+               (acts.rows() + per_thread - 1) / per_thread >=
+                   tiled_min_blocks) {
+      cuda::launch_ell_relu_tiled(per_thread, summary, d.ymax, d.bias,
+                                  weights.layer(l), acts.in(),
+                                  compactor.take_input_rows(), acts.out(),
+                                  compactor.hashes(), compactor.active());
     } else {
       cuda::launch_ell_relu(per_thread, summary, blocks, d.ymax, d.bias,
                             weights.layer(l), acts.in(),
@@ -227,6 +235,19 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
   const std::chrono::duration<double, std::milli> init =
       std::chrono::steady_clock::now() - init_start;
   record_phase(options, "init", init.count());
+  // Fewer tiled blocks than this and a layer uses the ell kernel instead
+  std::int64_t tiled_min_blocks = cuda_options.tiled_min_blocks;
+  if (cuda_options.kernel == CudaKernel::tiled) {
+    cuda::check_tiled_fits(per_thread, neurons);
+    if (tiled_min_blocks == 0) {
+      int device = 0;
+      int sms = 0;
+      cuda::check(cudaGetDevice(&device));
+      cuda::check(
+          cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, device));
+      tiled_min_blocks = sms;
+    }
+  }
 
   // Phases from here on: convert (CSR to ELL and to dense, on the host or the
   // GPU per cuda.setup), upload (cudaMalloc + host-to-device copies), layers
@@ -248,8 +269,9 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
     const auto count = std::min(batch, rows - first);
     cuda::load_images(cuda_options.setup,
                       cuda::csr_rows(d.images, first, count), acts, timeline);
-    for (const auto image : infer_batch(d, weights, acts, compactor,
-                                        num_layers, cuda_options, timeline)) {
+    for (const auto image :
+         infer_batch(d, weights, acts, compactor, num_layers, cuda_options,
+                     tiled_min_blocks, timeline)) {
       result.push_back(first + image);
     }
   }

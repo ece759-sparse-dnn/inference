@@ -9,7 +9,7 @@ cuda_best
 
 # baseline + X
 cuda --set cuda.images_per_thread=8                         # A1 coarsening
-# cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2 tiled kernel
+cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2 tiled kernel
 cuda --set cuda.setup=gpu                                   # B1 GPU setup
 cuda_compact8 --set cuda.compact_every=8                    # C1 repeated compaction
 cuda_compact8 --set cuda.compact_on=gpu                     # C2 GPU compaction
