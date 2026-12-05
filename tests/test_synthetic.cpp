@@ -442,14 +442,21 @@ TEST(SyntheticNetworks, CudaCoarseningMatchesReferenceForEveryK) {
   }
 }
 
-TEST(SyntheticNetworks, CudaGpuSetupRejectsIrregularColumns) {
+TEST(SyntheticNetworks, CudaSetupRejectsIrregularColumns) {
   // Every row has 2 nonzeros, but columns have 3, 2, 2 and 1.
   const Dense w{{1, 1, 0, 0}, {1, 1, 0, 0}, {1, 0, 1, 0}, {0, 0, 1, 1}};
   const Dense images{{1, 0, 0, 0}};
   const auto d = make_dataset(-0.5f, 32.0f, images, {w});
-  sdnn::InferOptions options;
-  options.cuda.setup = sdnn::Where::gpu;
-  EXPECT_THROW(sdnn::infer_cuda(d, 1, options), std::invalid_argument);
+  for (const auto setup : {sdnn::Where::host, sdnn::Where::gpu}) {
+    for (const bool stream : {false, true}) {
+      sdnn::InferOptions options;
+      options.cuda.setup = setup;
+      options.cuda.stream_weights = stream;
+      EXPECT_THROW(sdnn::infer_cuda(d, 1, options), std::invalid_argument)
+          << "setup = " << (setup == sdnn::Where::gpu ? "gpu" : "host")
+          << ", stream_weights = " << stream;
+    }
+  }
 }
 
 TEST(SyntheticNetworks, CudaBatchingMatchesReference) {
@@ -518,6 +525,53 @@ TEST(SyntheticNetworks, CudaBatchingMatchesReference) {
   options.cuda.batch = -1;
   EXPECT_THROW(sdnn::infer_cuda(datasets[0], 1, options),
                std::invalid_argument);
+}
+
+TEST(SyntheticNetworks, CudaWeightStreamingMatchesReference) {
+  // Depths 0 and 1 stream fewer layers than there are slots; batches stream
+  // every layer again, so a slot is refilled across batch boundaries.
+  const RandomCase odd{"n100_odd_images", 100, 4, 12, 61, 30, 25, -1.0f, 3.0f,
+                       7};
+  const auto d = random_regular(odd);
+  const auto expected = reference(d).active;
+  // (compact_after, compact_every, dedup_every, compact_on)
+  const std::tuple<int, int, int, sdnn::Where> rows_policies[] = {
+      {0, 0, 0, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::gpu},
+      {0, 0, 1, sdnn::Where::gpu}};
+  for (const auto setup : {sdnn::Where::host, sdnn::Where::gpu}) {
+    for (const int batch : {0, 7}) {
+      for (const int k : {1, 8}) {
+        for (const auto [after, every, dedup, where] : rows_policies) {
+          SCOPED_TRACE(std::string("setup = ") +
+                       (setup == sdnn::Where::gpu ? "gpu" : "host") +
+                       ", batch = " + std::to_string(batch) +
+                       ", K = " + std::to_string(k) +
+                       ", compact_after = " + std::to_string(after) +
+                       ", compact_every = " + std::to_string(every) +
+                       ", dedup_every = " + std::to_string(dedup) +
+                       (where == sdnn::Where::gpu ? ", compact_on = gpu" : ""));
+          sdnn::InferOptions options;
+          options.cuda.setup = setup;
+          options.cuda.batch = batch;
+          options.cuda.stream_weights = true;
+          options.cuda.images_per_thread = k;
+          options.cuda.compact_after = after;
+          options.cuda.compact_every = every;
+          options.cuda.compact_on = where;
+          options.cuda.dedup_every = dedup;
+          for (int layers = 0; layers <= odd.layers; ++layers) {
+            if (after > 0 && after >= layers) {
+              continue;
+            }
+            EXPECT_EQ(sdnn::infer_cuda(d, layers, options), expected[layers])
+                << "layers = " << layers;
+          }
+        }
+      }
+    }
+  }
 }
 #endif
 

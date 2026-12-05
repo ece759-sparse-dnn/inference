@@ -3,6 +3,7 @@
 #include "cuda/kernels.cuh"
 #include "cuda/phase_timeline.cuh"
 #include "cuda/setup.cuh"
+#include "cuda/weight_stream.cuh"
 #include "sdnn/backend.hpp"
 #include "sdnn/config.hpp"
 #include "sdnn/csr.hpp"
@@ -13,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace sdnn {
@@ -130,17 +132,57 @@ auto batch_size(const CudaOptions &cuda, const Csr &images, int per_thread)
 }
 
 /**
+ * All layers' weights resident on the device, behind the same interface as
+ * `cuda::WeightStream`.
+ */
+struct ResidentWeights {
+  const cuda::DeviceEllLayers &weights;
+
+  auto begin() -> void {}
+  auto layer(std::size_t l) const -> cuda::EllView { return weights.layer(l); }
+  auto done(std::size_t) -> void {}
+};
+
+/**
+ * @throws `std::runtime_error` if the first `num_layers` layers' ELL weights
+ * can't fit in free device memory, suggesting weight streaming
+ */
+auto require_weights_fit(const CsrLayers &layers, std::size_t num_layers)
+    -> void {
+  std::size_t free = 0;
+  std::size_t total = 0;
+  cuda::check(cudaMemGetInfo(&free, &total));
+  // ELL stores an index and a value per nonzero
+  const auto need = static_cast<double>(num_layers) *
+                    static_cast<double>(layers.nnz_per_layer) *
+                    (sizeof(std::int32_t) + sizeof(float));
+  if (need > static_cast<double>(free) * kUsableMemory) {
+    constexpr double kGb = 1e9;
+    throw std::runtime_error(
+        "weights need " + std::to_string(need / kGb) + " GB but " +
+        std::to_string(static_cast<double>(free) / kGb) +
+        " GB of GPU memory is free; use --set cuda.stream_weights=1");
+  }
+}
+
+/**
  * Runs every layer over the images loaded in `acts`, reusing `compactor`'s
- * buffers.
+ * buffers. `Weights` provides
+ * `begin()`, `layer(l)` and `done(l)` (`ResidentWeights` or
+ * `cuda::WeightStream`).
  *
  * @returns the active images, ascending, numbered from 0 within the batch
  */
-auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
+template <typename Weights>
+auto infer_batch(const Dataset &d, Weights &weights,
                  cuda::DeviceActivations &acts, cuda::RowCompactor &compactor,
                  std::size_t num_layers, const CudaOptions &cuda_options,
                  cuda::PhaseTimeline &timeline) -> std::vector<std::int32_t> {
   const auto per_thread = cuda_options.images_per_thread;
   compactor.reset(acts.rows());
+  // Streamed weights start copying the first layers here.
+  timeline.mark("upload");
+  weights.begin();
 
   timeline.mark("layers");
 
@@ -181,6 +223,7 @@ auto infer_batch(const Dataset &d, const cuda::DeviceEllLayers &weights,
                           weights.layer(l), acts.in(),
                           compactor.take_input_rows(), acts.out(),
                           compactor.hashes(), compactor.active());
+    weights.done(l);
     acts.swap();
   }
 
@@ -228,23 +271,43 @@ std::vector<std::int32_t> infer_cuda(const Dataset &d, int layers,
   // copying them back). With batching, every phase but the weights' setup
   // repeats per batch and is summed.
   cuda::PhaseTimeline timeline(options);
-  const auto weights = cuda::setup_weights(cuda_options.setup, d.layers,
-                                           num_layers, timeline);
-  // Sized after the weights are resident, so auto batching sees what's left.
-  const auto batch = batch_size(cuda_options, d.images, per_thread);
-  timeline.mark("upload");
-  cuda::DeviceActivations acts(batch, neurons);
-  cuda::RowCompactor compactor(batch, cuda_options.compact_on);
+
+  // Runs every batch with `weights`. Batches are sized after the weights are
+  // set up, so auto batching sees the memory that's left.
+  const auto run = [&](auto &weights) {
+    const auto batch = batch_size(cuda_options, d.images, per_thread);
+    timeline.mark("upload");
+    cuda::DeviceActivations acts(batch, neurons);
+    cuda::RowCompactor compactor(batch, cuda_options.compact_on);
+
+    std::vector<std::int32_t> result;
+    for (std::int32_t first = 0; first < rows; first += batch) {
+      const auto count = std::min(batch, rows - first);
+      cuda::load_images(cuda_options.setup,
+                        cuda::csr_rows(d.images, first, count), acts,
+                        timeline);
+      for (const auto image : infer_batch(d, weights, acts, compactor,
+                                          num_layers, cuda_options, timeline)) {
+        result.push_back(first + image);
+      }
+    }
+    return result;
+  };
 
   std::vector<std::int32_t> result;
-  for (std::int32_t first = 0; first < rows; first += batch) {
-    const auto count = std::min(batch, rows - first);
-    cuda::load_images(cuda_options.setup,
-                      cuda::csr_rows(d.images, first, count), acts, timeline);
-    for (const auto image : infer_batch(d, weights, acts, compactor,
-                                        num_layers, cuda_options, timeline)) {
-      result.push_back(first + image);
-    }
+  if (cuda_options.stream_weights) {
+    // Two layers on the device; each batch streams every layer again. Copy
+    // waits show up in "layers".
+    timeline.mark("upload");
+    cuda::WeightStream weights(d.layers, num_layers, cuda_options.setup);
+    result = run(weights);
+    weights.check_valid();
+  } else {
+    require_weights_fit(d.layers, num_layers);
+    const auto resident = cuda::setup_weights(cuda_options.setup, d.layers,
+                                              num_layers, timeline);
+    ResidentWeights weights{resident};
+    result = run(weights);
   }
   timeline.finish();
   return result;

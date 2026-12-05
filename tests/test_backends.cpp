@@ -280,7 +280,6 @@ TEST(SetOption, DefaultsAreAccepted) {
 // Remove a key from this list when its optimization lands.
 TEST(SetOption, PendingOptimizationsAreRejected) {
   const std::pair<const char *, const char *> pending[] = {
-      {"cuda.stream_weights", "1"},
       {"cuda.kernel", "tiled"},
   };
   for (const auto &[key, value] : pending) {

@@ -189,6 +189,24 @@ host too.
 ./build/cuda-euler/apps/sdnn_run --backend cuda --set cuda.batch=10000
 ```
 
+## CUDA weight streaming
+
+Without streaming, every layer's weights stay on the device for the whole
+run (8 B per nonzero: 32 GB for 65536 × 1920), and a run whose weights don't
+fit in free GPU memory stops with an error suggesting streaming.
+`cuda.stream_weights=1` keeps two layers on the device instead: while layer l
+computes on the default stream, a second stream copies layer l + 1 into the
+other slot from pinned host memory, and CUDA events order the two (copy
+before compute, compute before the slot is reused). With `cuda.setup=gpu` each
+layer is uploaded as CSR and converted on the copy stream; with
+`cuda.setup=host` it is converted to ELL on the host. Every batch streams all
+layers again. Time the compute stream spends waiting for a copy counts as
+`layers`. Preset: `cuda_stream` (with `cuda.setup=gpu`).
+
+```bash
+./build/cuda-chtc/apps/sdnn_run --backend cuda_stream --size 65536 --layers 1920
+```
+
 ## Running
 
 ```bash

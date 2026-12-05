@@ -9,6 +9,7 @@ cuda_compact8
 cuda --set cuda.images_per_thread=4                         # A1
 # cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2
 cuda --set cuda.setup=gpu                                   # B1
+cuda --set cuda.stream_weights=1                            # B3
 cuda_compact8 --set cuda.compact_every=8                    # C1
 cuda_compact8 --set cuda.compact_on=gpu                     # C2
 cuda --set cuda.dedup_every=1 --set cuda.dedup_backoff=1    # dedup

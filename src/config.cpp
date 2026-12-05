@@ -77,8 +77,7 @@ CudaKernel parse_kernel(std::string_view key, std::string_view value) {
  */
 void require_implemented(const CudaOptions &cuda, std::string_view key,
                          std::string_view value) {
-  const bool pending = cuda.stream_weights ||          // B3 (#26)
-                       cuda.kernel != CudaKernel::ell; // A2 (#22)
+  const bool pending = cuda.kernel != CudaKernel::ell; // A2 (#22)
   if (pending) {
     throw not_implemented(std::string(key) + "=" + std::string(value) +
                           " is not implemented yet");

@@ -55,6 +55,7 @@ if(SDNN_ENABLE_CUDA)
       cuda/phase_timeline.cuh
       cuda/setup.cu
       cuda/setup.cuh
+      cuda/weight_stream.cuh
   )
 
   target_compile_features(sdnn PUBLIC cuda_std_20)
