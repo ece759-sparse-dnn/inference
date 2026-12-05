@@ -25,6 +25,16 @@ std::span<const Backend> backends() {
                  .dedup_every = 1,
                  .dedup_backoff = true,
                  .warp_rows = 8}}},
+      {"cuda_tiled", infer_cuda, "cuda", {.cuda = {.kernel = CudaKernel::tiled}}},
+      {"cuda_tiled_dedup",
+       infer_cuda,
+       "cuda",
+       {.cuda = {.kernel = CudaKernel::tiled,
+                 .images_per_thread = 2,
+                 .compact_on = Where::gpu,
+                 .dedup_every = 1,
+                 .dedup_backoff = true,
+                 .warp_rows = 8}}},
 #endif
   };
   return all;

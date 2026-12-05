@@ -77,8 +77,7 @@ CudaKernel parse_kernel(std::string_view key, std::string_view value) {
  */
 void require_implemented(const CudaOptions &cuda, std::string_view key,
                          std::string_view value) {
-  const bool pending = cuda.stream_weights ||          // B3 (#26)
-                       cuda.kernel != CudaKernel::ell; // A2 (#22)
+  const bool pending = cuda.stream_weights; // B3 (#26)
   if (pending) {
     throw not_implemented(std::string(key) + "=" + std::string(value) +
                           " is not implemented yet");
@@ -98,6 +97,8 @@ void set_option(InferOptions &options, std::string_view key,
     cuda.stream_weights = parse_bool(key, value);
   } else if (key == "cuda.kernel") {
     cuda.kernel = parse_kernel(key, value);
+  } else if (key == "cuda.tiled_min_blocks") {
+    cuda.tiled_min_blocks = parse_int(key, value, 0);
   } else if (key == "cuda.images_per_thread") {
     cuda.images_per_thread = parse_int(key, value, 1);
     if (!supported_images_per_thread(cuda.images_per_thread)) {
@@ -138,6 +139,9 @@ void validate(const CudaOptions &cuda, int layers) {
   if (cuda.compact_every < 0 ||
       (cuda.compact_every > 0 && cuda.compact_after == 0)) {
     fail("compact_every needs compact_after");
+  }
+  if (cuda.tiled_min_blocks < 0) {
+    fail("tiled_min_blocks must not be negative");
   }
   if (cuda.dedup_every < 0) {
     fail("dedup_every must not be negative");

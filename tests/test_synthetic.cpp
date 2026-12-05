@@ -490,6 +490,108 @@ TEST(SyntheticNetworks, CudaWarpKernelMatchesReference) {
   }
 }
 
+TEST(SyntheticNetworks, CudaTiledKernelMatchesReference) {
+  // 300 neurons: fewer than one 512-thread block, so some threads skip the
+  // neuron loop; 61 images leave a partial group for every K > 1; widths 4,
+  // 32 and 40. Repeated images give dedup rows to merge.
+  const RandomCase odd{"n100_odd_images", 100, 4, 12, 61, 30, 25, -1.0f, 3.0f,
+                       7};
+  const RandomCase cases[] = {
+      odd,
+      kRandomCases[2],
+      kRandomCases[3],
+      {"n80_width40", 80, 40, 10, 61, 30, 50, -3.0f, 2.0f, 13}};
+  // (compact_after, compact_every, dedup_every, compact_on)
+  const std::tuple<int, int, int, sdnn::Where> rows_policies[] = {
+      {0, 0, 0, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::host},
+      {2, 3, 0, sdnn::Where::gpu},
+      {0, 0, 1, sdnn::Where::host},
+      {0, 0, 1, sdnn::Where::gpu},
+      // compaction and dedup at the same layer
+      {4, 4, 2, sdnn::Where::gpu}};
+  for (const auto &c : cases) {
+    const auto d = with_repeated_images(random_regular(c), 2);
+    const auto expected = reference(d).active;
+    // 16 hands small layers to the warp kernel, as the presets do.
+    for (const int warp_rows : {0, 16}) {
+      for (const int k : {1, 2, 4, 8}) {
+        for (const auto [after, every, dedup, where] : rows_policies) {
+          SCOPED_TRACE(std::string(c.name) +
+                       ", warp_rows = " + std::to_string(warp_rows) +
+                       ", K = " + std::to_string(k) +
+                       ", compact_after = " + std::to_string(after) +
+                       ", compact_every = " + std::to_string(every) +
+                       ", dedup_every = " + std::to_string(dedup) +
+                       (where == sdnn::Where::gpu ? ", compact_on = gpu" : ""));
+          sdnn::InferOptions options;
+          options.cuda.kernel = sdnn::CudaKernel::tiled;
+          // Small inputs: by default most layers would fall back to ell.
+          options.cuda.tiled_min_blocks = 1;
+          options.cuda.warp_rows = warp_rows;
+          options.cuda.images_per_thread = k;
+          options.cuda.compact_after = after;
+          options.cuda.compact_every = every;
+          options.cuda.compact_on = where;
+          options.cuda.dedup_every = dedup;
+          for (int layers = 0; layers <= c.layers; ++layers) {
+            if (after > 0 && after >= layers) {
+              continue;
+            }
+            EXPECT_EQ(sdnn::infer_cuda(d, layers, options), expected[layers])
+                << "layers = " << layers;
+          }
+        }
+      }
+    }
+  }
+}
+
+TEST(SyntheticNetworks, CudaTiledFallsBackToEllForFewRows) {
+  // Thresholds above, between and below the row counts that compaction and
+  // dedup leave, so layers switch kernels mid-run.
+  const auto d = with_repeated_images(random_regular(kRandomCases[0]), 2);
+  const auto expected = reference(d).active;
+  for (const int min_blocks : {0, 8, 64, 100000}) {
+    SCOPED_TRACE("tiled_min_blocks = " + std::to_string(min_blocks));
+    sdnn::InferOptions options;
+    options.cuda.kernel = sdnn::CudaKernel::tiled;
+    options.cuda.tiled_min_blocks = min_blocks;
+    options.cuda.images_per_thread = 2;
+    options.cuda.compact_on = sdnn::Where::gpu;
+    options.cuda.dedup_every = 1;
+    for (int layers = 0; layers < static_cast<int>(expected.size());
+         ++layers) {
+      EXPECT_EQ(sdnn::infer_cuda(d, layers, options), expected[layers])
+          << "layers = " << layers;
+    }
+  }
+}
+
+TEST(SyntheticNetworks, CudaTiledRejectsTilesThatDontFit) {
+  // 8 rows of 65536 floats need 2 MB of shared memory, more than any GPU has.
+  // Built directly in CSR: as a `Dense` the layer would take 16 GB.
+  constexpr std::int32_t n = 65536;
+  sdnn::Dataset d;
+  d.bias = -0.5f;
+  d.ymax = 32.0f;
+  d.images = {.rows = 1, .cols = n, .indptr = {0, 1}, .indices = {0},
+              .values = {1.0f}};
+  auto &w = d.layers; // the identity
+  w.neurons = n;
+  w.num_layers = 1;
+  w.nnz_per_layer = n;
+  w.indptr.resize(n + 1);
+  w.indices.resize(n);
+  std::iota(w.indptr.begin(), w.indptr.end(), 0);
+  std::iota(w.indices.begin(), w.indices.end(), 0);
+  w.values.assign(n, 1.0f);
+  sdnn::InferOptions options;
+  options.cuda.kernel = sdnn::CudaKernel::tiled;
+  options.cuda.images_per_thread = 8;
+  EXPECT_THROW(sdnn::infer_cuda(d, 1, options), std::invalid_argument);
+}
+
 TEST(SyntheticNetworks, CudaGpuSetupRejectsIrregularColumns) {
   // Every row has 2 nonzeros, but columns have 3, 2, 2 and 1.
   const Dense w{{1, 1, 0, 0}, {1, 1, 0, 0}, {1, 0, 1, 0}, {0, 0, 1, 1}};
@@ -529,12 +631,16 @@ TEST(SyntheticNetworks, CudaBatchingMatchesReference) {
     const int layers_max = static_cast<int>(expected.size()) - 1;
     for (const auto setup : {sdnn::Where::host, sdnn::Where::gpu}) {
       for (const int batch : {0, 1, 7, 32, 61, 1000}) {
-        for (const int k : {1, 8}) {
+        for (const auto [kernel, k] :
+             {std::pair{sdnn::CudaKernel::ell, 1},
+              std::pair{sdnn::CudaKernel::ell, 8},
+              std::pair{sdnn::CudaKernel::tiled, 4}}) {
           for (const auto [after, every, dedup, where] : rows_policies) {
             SCOPED_TRACE(
                 std::string("setup = ") +
                 (setup == sdnn::Where::gpu ? "gpu" : "host") +
                 ", batch = " + std::to_string(batch) +
+                (kernel == sdnn::CudaKernel::tiled ? ", tiled" : "") +
                 ", K = " + std::to_string(k) +
                 ", compact_after = " + std::to_string(after) +
                 ", compact_every = " + std::to_string(every) +
@@ -543,6 +649,8 @@ TEST(SyntheticNetworks, CudaBatchingMatchesReference) {
             sdnn::InferOptions options;
             options.cuda.setup = setup;
             options.cuda.batch = batch;
+            options.cuda.kernel = kernel;
+            options.cuda.tiled_min_blocks = 1;
             options.cuda.images_per_thread = k;
             options.cuda.compact_after = after;
             options.cuda.compact_every = every;

@@ -275,16 +275,22 @@ TEST(SetOption, DefaultsAreAccepted) {
   sdnn::set_option(options, "cuda.dedup_every", "0");
   sdnn::set_option(options, "cuda.dedup_backoff", "0");
   sdnn::set_option(options, "cuda.warp_rows", "0");
+  sdnn::set_option(options, "cuda.tiled_min_blocks", "0");
   EXPECT_EQ(options.cuda.setup, sdnn::Where::host);
   EXPECT_EQ(options.cuda.kernel, sdnn::CudaKernel::ell);
   EXPECT_FALSE(options.cuda.stream_weights);
+}
+
+TEST(SetOption, SelectsTiledKernel) {
+  sdnn::InferOptions options;
+  sdnn::set_option(options, "cuda.kernel", "tiled");
+  EXPECT_EQ(options.cuda.kernel, sdnn::CudaKernel::tiled);
 }
 
 // Remove a key from this list when its optimization lands.
 TEST(SetOption, PendingOptimizationsAreRejected) {
   const std::pair<const char *, const char *> pending[] = {
       {"cuda.stream_weights", "1"},
-      {"cuda.kernel", "tiled"},
   };
   for (const auto &[key, value] : pending) {
     sdnn::InferOptions options;

@@ -3,6 +3,7 @@
 #include "check.cuh"
 
 #include <stdexcept>
+#include <string>
 
 namespace sdnn::cuda {
 
@@ -217,6 +218,281 @@ auto launch_ell_relu(int k, RowSummary summary, unsigned neuron_blocks,
     launch_k<8>(summary, grid, ymax, bias, layer, yin, in_rows, yout, hashes,
                 active);
     break;
+  }
+  check(cudaGetLastError());
+}
+
+/// Warps per block in `ell_relu_tiled_kernel`
+inline constexpr unsigned kTiledWarps = kTiledBlockSize / 32;
+static_assert(kTiledBlockSize % 32 == 0 && kTiledWarps <= 32,
+              "the tiled summary reduces one value per warp in one warp");
+
+/**
+ * One layer for the K rows `first`..`first + K - 1` (those below `rows`)
+ * whose input rows are staged in `tile` (row k at `tile + k * cols`). The
+ * block's threads stride over the neurons; every thread of the block must
+ * call this. Entries are summed in the same order as `ell_relu_kernel`, so
+ * the output is bitwise identical to it.
+ *
+ * A `__device__` function rather than the kernel body so that a fused
+ * multi-layer kernel (#30) can call it once per layer.
+ */
+template <int K, RowSummary S>
+__device__ auto tiled_layer(float ymax, float bias, EllView layer,
+                            const float *tile, std::int64_t cols,
+                            std::int64_t first, std::int64_t rows,
+                            ActivationsRef yout,
+                            ::cuda::std::span<std::uint64_t> hashes,
+                            ::cuda::std::span<std::int32_t> active) -> void {
+  // Per-thread summaries over the neurons this thread computed
+  [[maybe_unused]] bool any[K];
+  [[maybe_unused]] std::uint64_t hash[K];
+#pragma unroll
+  for (int k = 0; k < K; ++k) {
+    any[k] = false;
+    hash[k] = 0;
+  }
+
+  for (auto neuron = static_cast<std::int64_t>(threadIdx.x);
+       neuron < layer.rows; neuron += blockDim.x) {
+    float sum[K];
+#pragma unroll
+    for (int k = 0; k < K; ++k) {
+      sum[k] = 0.0f;
+    }
+    for (std::int32_t t = 0; t < layer.width; ++t) {
+      // Neighboring threads read neighboring entries: coalesced.
+      const auto i = static_cast<std::int64_t>(t) * layer.rows + neuron;
+      const float w = layer.values[i];
+      const std::int64_t col = layer.indices[i];
+#pragma unroll
+      for (int k = 0; k < K; ++k) {
+        sum[k] += w * tile[k * cols + col];
+      }
+    }
+#pragma unroll
+    for (int k = 0; k < K; ++k) {
+      if (first + k < rows) { // uniform across the block
+        const float v = activate(sum[k], bias, ymax);
+        yout.values[(first + k) * yout.cols + neuron] = v;
+        if constexpr (S != RowSummary::none) {
+          any[k] = any[k] || v != 0.0f;
+        }
+        if constexpr (S == RowSummary::hash) {
+          hash[k] += entry_hash(neuron, v);
+        }
+      }
+    }
+  }
+
+  // The block owns its rows entirely, so it stores each summary directly
+  // instead of combining with other blocks through atomics.
+  if constexpr (S != RowSummary::none) {
+    __shared__ int any_warp[K][kTiledWarps];
+    [[maybe_unused]] __shared__ std::uint64_t
+        hash_warp[S == RowSummary::hash ? K : 1][kTiledWarps];
+    const unsigned lane = threadIdx.x % 32;
+    const unsigned warp = threadIdx.x / 32;
+#pragma unroll
+    for (int k = 0; k < K; ++k) {
+      const bool a = __any_sync(0xffffffffu, any[k]);
+      if (lane == 0) {
+        any_warp[k][warp] = a;
+      }
+      if constexpr (S == RowSummary::hash) {
+        const auto s = warp_sum(hash[k]);
+        if (lane == 0) {
+          hash_warp[k][warp] = s;
+        }
+      }
+    }
+    __syncthreads();
+    if (warp == 0) {
+#pragma unroll
+      for (int k = 0; k < K; ++k) {
+        if (first + k < rows) { // uniform across the warp
+          const bool a =
+              __any_sync(0xffffffffu, lane < kTiledWarps && any_warp[k][lane]);
+          if (lane == 0 && a) {
+            active[first + k] = 1;
+          }
+          if constexpr (S == RowSummary::hash) {
+            const auto s = warp_sum(lane < kTiledWarps ? hash_warp[k][lane] : 0);
+            if (lane == 0) {
+              hashes[first + k] = s;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Block b computes rows bK..bK + K - 1: it copies their K input rows into
+ * dynamic shared memory (K × `yin.cols` floats), then computes every neuron
+ * for them with `tiled_layer`, so the random activation gathers hit shared
+ * memory instead of L2/DRAM.
+ */
+template <int K, RowSummary S>
+__global__ auto __launch_bounds__(kTiledBlockSize)
+    ell_relu_tiled_kernel(float ymax, float bias, EllView layer,
+                          ActivationsView yin,
+                          ::cuda::std::span<const std::int32_t> in_rows,
+                          ActivationsRef yout,
+                          ::cuda::std::span<std::uint64_t> hashes,
+                          ::cuda::std::span<std::int32_t> active) -> void {
+  extern __shared__ float tile[];
+  const auto rows = static_cast<std::int64_t>(yout.rows);
+  const auto first = static_cast<std::int64_t>(blockIdx.x) * K; // < rows
+  const auto cols = static_cast<std::int64_t>(yin.cols);
+
+  // Slots past the last row re-load the group's first row (as in
+  // `ell_relu_kernel`), so no thread reads uninitialized shared memory.
+#pragma unroll
+  for (int k = 0; k < K; ++k) {
+    const auto r = first + k < rows ? first + k : first;
+    const std::int64_t src = in_rows.empty() ? r : in_rows[r];
+    const float *from = yin.values.data() + src * cols;
+    for (auto c = static_cast<std::int64_t>(threadIdx.x); c < cols;
+         c += blockDim.x) {
+      tile[k * cols + c] = from[c];
+    }
+  }
+  __syncthreads();
+
+  tiled_layer<K, S>(ymax, bias, layer, tile, cols, first, rows, yout, hashes,
+                    active);
+}
+
+namespace {
+
+/// The current device's per-block shared memory limit (with opt-in)
+auto max_shared_optin() -> std::size_t {
+  int device = 0;
+  check(cudaGetDevice(&device));
+  int bytes = 0;
+  check(cudaDeviceGetAttribute(&bytes, cudaDevAttrMaxSharedMemoryPerBlockOptin,
+                               device));
+  return static_cast<std::size_t>(bytes);
+}
+
+/// The dynamic shared memory `ell_relu_tiled_kernel<K, S>` may use
+template <int K, RowSummary S>
+auto tiled_dynamic_limit() -> std::size_t {
+  cudaFuncAttributes attributes{};
+  check(cudaFuncGetAttributes(&attributes, ell_relu_tiled_kernel<K, S>));
+  return max_shared_optin() - attributes.sharedSizeBytes;
+}
+
+template <int K, RowSummary S>
+auto launch_tiled_ks(std::size_t bytes, float ymax, float bias, EllView layer,
+                     ActivationsView yin,
+                     ::cuda::std::span<const std::int32_t> in_rows,
+                     ActivationsRef yout,
+                     ::cuda::std::span<std::uint64_t> hashes,
+                     ::cuda::std::span<std::int32_t> active) -> void {
+  // Above 48 KB a kernel must opt in to more dynamic shared memory. Opt in
+  // to the device maximum once per instantiation rather than every layer.
+  static const std::size_t limit = [] {
+    const auto most = tiled_dynamic_limit<K, S>();
+    check(cudaFuncSetAttribute(ell_relu_tiled_kernel<K, S>,
+                               cudaFuncAttributeMaxDynamicSharedMemorySize,
+                               static_cast<int>(most)));
+    return most;
+  }();
+  if (bytes > limit) {
+    throw std::invalid_argument("launch_ell_relu_tiled: tile too large");
+  }
+  const auto groups = (static_cast<unsigned>(yout.rows) + K - 1) / K;
+  ell_relu_tiled_kernel<K, S><<<groups, kTiledBlockSize, bytes>>>(
+      ymax, bias, layer, yin, in_rows, yout, hashes, active);
+}
+
+template <int K>
+auto launch_tiled_k(RowSummary summary, std::size_t bytes, float ymax,
+                    float bias, EllView layer, ActivationsView yin,
+                    ::cuda::std::span<const std::int32_t> in_rows,
+                    ActivationsRef yout,
+                    ::cuda::std::span<std::uint64_t> hashes,
+                    ::cuda::std::span<std::int32_t> active) -> void {
+  switch (summary) {
+  case RowSummary::none:
+    launch_tiled_ks<K, RowSummary::none>(bytes, ymax, bias, layer, yin,
+                                         in_rows, yout, hashes, active);
+    break;
+  case RowSummary::active:
+    launch_tiled_ks<K, RowSummary::active>(bytes, ymax, bias, layer, yin,
+                                           in_rows, yout, hashes, active);
+    break;
+  case RowSummary::hash:
+    launch_tiled_ks<K, RowSummary::hash>(bytes, ymax, bias, layer, yin,
+                                         in_rows, yout, hashes, active);
+    break;
+  }
+}
+
+/// `tiled_dynamic_limit` for the variant with the most static shared memory
+auto tiled_limit_for(int k) -> std::size_t {
+  switch (k) {
+  case 1:
+    return tiled_dynamic_limit<1, RowSummary::hash>();
+  case 2:
+    return tiled_dynamic_limit<2, RowSummary::hash>();
+  case 4:
+    return tiled_dynamic_limit<4, RowSummary::hash>();
+  case 8:
+    return tiled_dynamic_limit<8, RowSummary::hash>();
+  default:
+    throw std::invalid_argument("tiled kernel: unsupported k");
+  }
+}
+
+} // namespace
+
+auto check_tiled_fits(int k, std::int32_t neurons) -> void {
+  const auto needed = tiled_shared_bytes(k, neurons);
+  const auto limit = tiled_limit_for(k);
+  if (needed > limit) {
+    throw std::invalid_argument(
+        "cuda.kernel=tiled: " + std::to_string(k) + " image(s) x " +
+        std::to_string(neurons) + " neurons need " +
+        std::to_string(needed / 1024) + " KB of shared memory per block, but " +
+        "this GPU allows " + std::to_string(limit / 1024) +
+        " KB; lower cuda.images_per_thread or use cuda.kernel=ell");
+  }
+}
+
+auto launch_ell_relu_tiled(int k, RowSummary summary, float ymax, float bias,
+                           EllView layer, ActivationsView yin,
+                           ::cuda::std::span<const std::int32_t> in_rows,
+                           ActivationsRef yout,
+                           ::cuda::std::span<std::uint64_t> hashes,
+                           ::cuda::std::span<std::int32_t> active) -> void {
+  if (yout.rows == 0) {
+    return;
+  }
+  const auto bytes = tiled_shared_bytes(k, yin.cols);
+  switch (k) {
+  case 1:
+    launch_tiled_k<1>(summary, bytes, ymax, bias, layer, yin, in_rows, yout,
+                      hashes, active);
+    break;
+  case 2:
+    launch_tiled_k<2>(summary, bytes, ymax, bias, layer, yin, in_rows, yout,
+                      hashes, active);
+    break;
+  case 4:
+    launch_tiled_k<4>(summary, bytes, ymax, bias, layer, yin, in_rows, yout,
+                      hashes, active);
+    break;
+  case 8:
+    launch_tiled_k<8>(summary, bytes, ymax, bias, layer, yin, in_rows, yout,
+                      hashes, active);
+    break;
+  default:
+    // The switch would otherwise silently launch nothing.
+    throw std::invalid_argument("launch_ell_relu_tiled: unsupported k");
   }
   check(cudaGetLastError());
 }

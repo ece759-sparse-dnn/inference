@@ -173,6 +173,34 @@ a layer use the same kernel, so dedup is unaffected.
 ./build/cuda-euler/apps/sdnn_run --backend cuda_dedup_auto --set cuda.warp_rows=8 --size 1024 --layers 1920
 ```
 
+## CUDA tiled kernel
+
+`cuda.kernel=tiled` gives each block of 512 threads K images
+(`cuda.images_per_thread`). The block copies the K input rows into shared
+memory once, then its threads loop over all neurons, so each layer's random
+activation gathers (`width` per neuron and image) read shared memory instead
+of L2/DRAM. Entries are summed in the same order as the `ell` kernel, so
+results are bitwise identical. Layers with at most `cuda.warp_rows` rows still
+use the few-row kernel, and layers with fewer than `cuda.tiled_min_blocks`
+groups of K rows (default: one per SM) use the `ell` kernel, since a few
+tiled blocks would leave most SMs idle once compaction or dedup shrinks the
+rows. Presets: `cuda_tiled` (K = 1) and `cuda_tiled_dedup`
+(`cuda_coarse_dedup` with the tiled kernel and K = 2).
+
+A block needs K × neurons × 4 B of shared memory. A run whose tile doesn't fit
+fails at the start with an error naming both sizes:
+
+| neurons | per image | RTX 4000 Ada (99 KB) | A100 (163 KB) | H100 (227 KB) |
+|---:|---:|---|---|---|
+| 1024 | 4 KB | K ≤ 8 | K ≤ 8 | K ≤ 8 |
+| 4096 | 16 KB | K ≤ 4 | K ≤ 8 | K ≤ 8 |
+| 16384 | 64 KB | K = 1 | K ≤ 2 | K ≤ 2 |
+| 65536 | 256 KB | — | — | — |
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda_tiled --set cuda.images_per_thread=4 --size 4096 --layers 120
+```
+
 ## CUDA GPU-side setup
 
 `cuda.setup=gpu` uploads the weights and images as CSR and converts them on
@@ -233,7 +261,8 @@ labels a run with an option it ignored.
 | `cuda.setup` | `cuda*` | `host` or `gpu`: where CSR is converted to dense images and ELL weights |
 | `cuda.batch` | `cuda*` | images per pass through all layers; 0 for the most that fit in free GPU memory (all images if they fit) |
 | `cuda.stream_weights` | `cuda*` | `0` or `1`: copy layer weights while earlier layers run |
-| `cuda.kernel` | `cuda*` | `ell` or `tiled` (images staged in shared memory) |
+| `cuda.kernel` | `cuda*` | `ell` or `tiled` (K images per block staged in shared memory; must fit, see above) |
+| `cuda.tiled_min_blocks` | `cuda*` | with `tiled`, layers with fewer tiled blocks than this use `ell`; 0 = one per SM, 1 = always tiled |
 | `cuda.images_per_thread` | `cuda*` | images each thread computes (thread coarsening): 1, 2, 4 or 8 |
 | `cuda.compact_after` | `cuda*` | compact active rows after layer K; 0 disables |
 | `cuda.compact_every` | `cuda*` | layers between later compactions; 0 compacts once |
