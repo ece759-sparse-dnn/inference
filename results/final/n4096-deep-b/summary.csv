@@ -1,0 +1,3 @@
+neurons,layers,backend,seconds,edges_per_second,speedup_vs_baseline,speedup_vs_parent,runs
+4096,1920,cuda_best+cuda.dedup_every=0,56.5271,267119114456.60577,,,1
+4096,1920,cuda+cuda.images_per_thread=8,57.8588,260971000000.0,,,1

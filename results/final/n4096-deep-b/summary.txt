@@ -1,0 +1,14 @@
+
+=== 4096 neurons x 1920 layers ===
+config                              ms    edges/s  vs cuda  vs parent  runs
+-----------------------------  -------  ---------  -------  ---------  ----
+cuda_best+cuda.dedup_every=0   56527.1  2.671e+11        -          -     1
+cuda+cuda.images_per_thread=8  57858.8  2.610e+11        -          -     1
+
+median ms per phase
+config                         init  upload  convert   layers  result    total
+-----------------------------  ----  ------  -------  -------  ------  -------
+cuda_best+cuda.dedup_every=0    0.0   157.8    128.9  56231.3     0.3  56527.1
+cuda+cuda.images_per_thread=8   0.0   125.0   1352.0  56372.6     0.3  57858.8
+
+wrote results/final/n4096-deep-b/summary.csv and results/final/n4096-deep-b/phases_summary.csv

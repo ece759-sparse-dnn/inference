@@ -1,0 +1,17 @@
+# Part of scripts/matrix/ablation.txt: 4096 neurons x 120 480 layers
+sizes 4096
+layers 120 480
+cuda
+cuda --set cuda.setup=gpu
+cuda --set cuda.images_per_thread=8
+cuda_best --set cuda.dedup_every=0
+cuda_compact8
+cuda_compact8 --set cuda.compact_every=8
+cuda_compact8 --set cuda.compact_on=gpu
+cuda_dedup_auto
+cuda_dedup_auto --set cuda.warp_rows=8
+cuda_best
+cuda_best --set cuda.images_per_thread=1
+cuda_best --set cuda.setup=host
+cuda_best --set cuda.compact_on=host
+cuda_best --set cuda.warp_rows=0

@@ -4,6 +4,24 @@
 
 namespace sdnn {
 
+#ifdef CUDA_ENABLED
+namespace {
+
+/// `cuda_coarse_dedup`: every row optimization, with host setup
+constexpr CudaOptions kCoarseDedup{.images_per_thread = 8,
+                                   .compact_on = Where::gpu,
+                                   .dedup_every = 1,
+                                   .dedup_backoff = true,
+                                   .warp_rows = 8};
+
+constexpr auto with_gpu_setup(CudaOptions cuda) -> CudaOptions {
+  cuda.setup = Where::gpu;
+  return cuda;
+}
+
+} // namespace
+#endif
+
 std::span<const Backend> backends() {
   static constexpr Backend all[] = {
       {"serial", infer_serial},
@@ -17,14 +35,8 @@ std::span<const Backend> backends() {
        infer_cuda,
        "cuda",
        {.cuda = {.dedup_every = 1, .dedup_backoff = true}}},
-      {"cuda_coarse_dedup",
-       infer_cuda,
-       "cuda",
-       {.cuda = {.images_per_thread = 8,
-                 .compact_on = Where::gpu,
-                 .dedup_every = 1,
-                 .dedup_backoff = true,
-                 .warp_rows = 8}}},
+      {"cuda_coarse_dedup", infer_cuda, "cuda", {.cuda = kCoarseDedup}},
+      {"cuda_best", infer_cuda, "cuda", {.cuda = with_gpu_setup(kCoarseDedup)}},
 #endif
   };
   return all;
