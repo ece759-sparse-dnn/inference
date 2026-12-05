@@ -1,0 +1,13 @@
+neurons,layers,backend,phase,median_ms
+4096,1920,cuda+cuda.setup=gpu,init,0.00026
+4096,1920,cuda+cuda.setup=gpu,upload,158.427
+4096,1920,cuda+cuda.setup=gpu,convert,129.706
+4096,1920,cuda+cuda.setup=gpu,layers,91765.7
+4096,1920,cuda+cuda.setup=gpu,result,0.373152
+4096,1920,cuda+cuda.setup=gpu,total,92063.5
+4096,1920,cuda,init,0.0004
+4096,1920,cuda,upload,124.872
+4096,1920,cuda,convert,1309.88
+4096,1920,cuda,layers,91594.4
+4096,1920,cuda,result,0.355008
+4096,1920,cuda,total,93037.9

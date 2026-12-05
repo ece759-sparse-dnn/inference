@@ -229,6 +229,17 @@ host too.
 ./build/cuda-euler/apps/sdnn_run --backend cuda --set cuda.batch=10000
 ```
 
+## CUDA best configuration
+
+`cuda_best` turns on every optimization that helps: GPU setup, K = 8,
+dedup every layer with backoff and the row list built on the GPU, and the
+few-row kernel for layers with at most 8 rows. `results/final/` has it and
+each ablation configuration at 1024 and 4096 neurons and every depth.
+
+```bash
+./build/cuda-euler/apps/sdnn_run --backend cuda_best --size 1024 --layers 1920
+```
+
 ## Running
 
 ```bash
@@ -348,6 +359,10 @@ python3 scripts/summarize_matrix.py results/run1 [--baseline cuda]
 | `scripts/matrix/smoke.txt` | seconds-long check that build, data and scripts work |
 | `scripts/matrix/baseline.txt` | `cuda` and `cuda_compact8` at every size × depth |
 | `scripts/matrix/ablation.txt` | baseline + X and best − X per optimization |
+
+`scripts/ablation_table.py RESULTS_DIR...` turns an ablation run into
+speedup tables (kernel and end-to-end time) for each optimization, pairing
+configurations by the `# name` after each line of `ablation.txt`.
 
 Each configuration runs `--rounds` times in a shuffled order per round.
 Sizes without converted data are skipped. Failed runs (non-zero exit: wrong

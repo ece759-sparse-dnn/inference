@@ -1,23 +1,24 @@
-# F1: baseline + X and best - X for every optimization. Uncomment a line once
-# its option is implemented (set_option rejects it until then).
+# baseline + X and best - X for every optimization. The text after # names
+# the optimization for scripts/ablation_table.py. results/final/ has the
+# parts the final Euler run used, each small enough for a 30-minute job.
 sizes 1024 4096
-layers 120 480
+layers 120 480 1920
 cuda
 cuda_compact8
+cuda_best
 
 # baseline + X
-cuda --set cuda.images_per_thread=4                         # A1
-cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4   # A2
-cuda --set cuda.setup=gpu                                   # B1
-cuda_compact8 --set cuda.compact_every=8                    # C1
-cuda_compact8 --set cuda.compact_on=gpu                     # C2
-cuda --set cuda.dedup_every=1 --set cuda.dedup_backoff=1    # dedup
+cuda --set cuda.images_per_thread=8                         # A1 coarsening
+cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2 tiled kernel
+cuda --set cuda.setup=gpu                                   # B1 GPU setup
+cuda_compact8 --set cuda.compact_every=8                    # C1 repeated compaction
+cuda_compact8 --set cuda.compact_on=gpu                     # C2 GPU compaction
+cuda_dedup_auto                                             # dedup
 cuda_dedup_auto --set cuda.warp_rows=8                      # few-row kernel
 
-# best - X (the cuda_best preset lands in F1)
-# cuda_best
-# cuda_best --set cuda.kernel=ell
-# cuda_best --set cuda.images_per_thread=1
-# cuda_best --set cuda.setup=host
-# cuda_best --set cuda.compact_every=0
-# cuda_best --set cuda.compact_on=host
+# best - X
+cuda_best --set cuda.images_per_thread=1                    # A1 coarsening
+cuda_best --set cuda.setup=host                             # B1 GPU setup
+cuda_best --set cuda.compact_on=host                        # C2 GPU compaction
+cuda_best --set cuda.dedup_every=0                          # dedup
+cuda_best --set cuda.warp_rows=0                            # few-row kernel

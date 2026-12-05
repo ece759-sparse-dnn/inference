@@ -1,0 +1,30 @@
+
+=== 4096 neurons x 1920 layers ===
+config                                  ms    edges/s  vs cuda  vs parent  runs
+----------------------------------  ------  ---------  -------  ---------  ----
+cuda_best                            377.0  4.006e+13        -          -     1
+cuda_best+cuda.compact_on=host       383.2  3.941e+13        -      0.98x     1
+cuda_best+cuda.warp_rows=0           385.8  3.914e+13        -      0.98x     1
+cuda_best+cuda.images_per_thread=1   477.8  3.160e+13        -      0.79x     1
+cuda_best+cuda.setup=host           1533.4  9.847e+12        -      0.25x     1
+cuda_dedup_auto+cuda.warp_rows=8    1634.3  9.239e+12        -      1.01x     1
+cuda_dedup_auto                     1645.0  9.179e+12        -          -     1
+cuda_compact8+cuda.compact_every=8  4539.0  3.327e+12        -      1.39x     1
+cuda_compact8+cuda.compact_on=gpu   6294.0  2.399e+12        -      1.00x     1
+cuda_compact8                       6315.6  2.391e+12        -          -     1
+
+median ms per phase
+config                              init  upload  convert  layers  dedup  result   total  compact
+----------------------------------  ----  ------  -------  ------  -----  ------  ------  -------
+cuda_best                            0.0   157.0    129.2    80.0    2.4     0.1   377.0        -
+cuda_best+cuda.compact_on=host       0.0   156.6    129.3    78.5   11.1     0.1   383.2        -
+cuda_best+cuda.warp_rows=0           0.0   156.5    129.1    89.8    2.4     0.1   385.8        -
+cuda_best+cuda.images_per_thread=1   0.0   156.7    128.9   182.0    2.3     0.1   477.8        -
+cuda_best+cuda.setup=host            0.0   124.8   1318.8    79.1    2.4     0.1  1533.4        -
+cuda_dedup_auto+cuda.warp_rows=8     0.0   124.8   1309.7   180.7   11.1     0.1  1634.3        -
+cuda_dedup_auto                      0.0   124.8   1322.9   178.7   11.1     0.1  1645.0        -
+cuda_compact8+cuda.compact_every=8   0.0   124.7   1309.0  3092.4      -     0.1  4539.0      5.0
+cuda_compact8+cuda.compact_on=gpu    0.0   124.8   1321.8  4839.4      -     0.2  6294.0      0.1
+cuda_compact8                        0.0   124.6   1324.7  4858.8      -     0.1  6315.6      0.2
+
+wrote results/final/n4096-deep-fast/summary.csv and results/final/n4096-deep-fast/phases_summary.csv

@@ -1,0 +1,5 @@
+# Part of scripts/matrix/ablation.txt: 4096 neurons x 1920 layers
+sizes 4096
+layers 1920
+cuda
+cuda --set cuda.setup=gpu

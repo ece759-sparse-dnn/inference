@@ -1,0 +1,9 @@
+date:    2026-12-04T00:08:13
+host:    euler01.engr.wisc.edu
+commit:  unknown
+dirty:   unknown
+gpu:     NVIDIA RTX 4000 Ada Generation, 20475 MiB, 580.159.04
+binary:  build/cuda-euler/apps/sdnn_run
+data:    /srv/home/clou24/sdnn-runs/data-full
+command: scripts/bench_matrix.py build/cuda-euler/apps/sdnn_run results/final/n4096-deep-fast scripts/matrix/final/n4096-deep-fast.txt --warmup 1 --repeat 5 --rounds 1
+warmup:  1   repeat: 5   rounds: 1   seed: 759
