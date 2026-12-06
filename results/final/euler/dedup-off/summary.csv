@@ -1,0 +1,13 @@
+neurons,layers,backend,seconds,edges_per_second,speedup_vs_baseline,speedup_vs_parent,runs
+1024,120,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,0.051525,4578939800834.546,,,1
+1024,120,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,0.0523234,4509070000000.0,,,1
+1024,480,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,0.0998192,9454236979759.406,,,1
+1024,480,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,0.100551,9385430000000.0,,,1
+1024,1920,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,0.25735,14668200000000.0,,,1
+1024,1920,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,0.269652,13999010836188.867,,,1
+4096,120,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,0.235247,4011614244347.4297,,,1
+4096,120,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,0.283062,3333970000000.0,,,1
+4096,480,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,0.460915,8189950000000.0,,,1
+4096,480,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,0.628511,6006053679649.202,,,1
+4096,1920,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,1.36017,11101204597366.504,,,1
+4096,1920,cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,2.03479,7420680000000.0,,,1

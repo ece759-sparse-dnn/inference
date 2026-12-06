@@ -269,10 +269,13 @@ GPU model).
 ![Kernel time against depth](results/final/euler/figures/kernel_vs_depth.png)
 
 `cuda_best`'s kernel time barely grows with depth, so at 1920 layers it is
-below the times CoSpDNN (2025 champion, A800) and SNICIT (A6000) report. Those
-are the papers' own numbers, timed their own way on faster GPUs, not reruns.
-At 120 and 480 layers CoSpDNN is faster at both sizes, and SNICIT is faster at
-4096 neurons.
+below the times the 2025 champion (Dun et al., labelled CoSpDNN in the plot)
+and SNICIT report. That is only thanks to dedup, which pays off because every
+weight in these networks is equal, so we leave dedup out when comparing with
+the champions. Without it the best configuration (dedup off, compaction every
+8 layers, tiled kernel) takes 174 ms at 1024 × 1920 and 1,069 ms at
+4096 × 1920 (`results/final/euler/dedup-off/`). The champions' numbers are the
+papers' own, timed their own way on faster GPUs, not reruns.
 
 ![Active images and distinct rows per layer](results/final/euler/figures/rows_per_layer.png)
 
