@@ -2,14 +2,19 @@
 """Ablation tables from bench_matrix.py results of scripts/matrix/ablation.txt.
 
 For each optimization X, prints the speedup X brings: baseline + X over its
-baseline, and best over best - X. Two metrics, medians over repetitions:
-kernel time (the layers, compact and dedup phases) and end-to-end time. Then
-every configuration's kernel / end-to-end milliseconds.
+baseline, best over best - X, and best + X over best. Two metrics, medians
+over repetitions: kernel time (the layers, compact and dedup phases) and
+end-to-end time. Then every configuration's kernel / end-to-end milliseconds.
 
 The pairs come from the matrix file. A line ending in `# name` measures the
 optimization `name`. Under a `# baseline + X` comment its baseline is the
 preset it starts from, or --baseline if it has no --set flags (a preset that
-turns X on by itself); under `# best - X` it is compared with that preset.
+turns X on by itself); under `# best - X` or `# best + X` it is compared with
+that preset.
+
+A configuration found in more than one results directory is taken from the
+first one listed, so rerunning a reference configuration in a later job
+doesn't change the earlier numbers.
 
 Uses only the standard library so it runs on a bare cluster python3.
 
@@ -44,8 +49,9 @@ def pairs(matrix, baseline):
         line, _, name = raw.partition("#")
         line, name = line.strip(), name.strip()
         if not line:
-            if name.startswith(("baseline + X", "best - X")):
-                kind = name
+            for heading in ("baseline + X", "best - X", "best + X"):
+                if name.startswith(heading):
+                    kind = heading
             continue
         if not name or kind is None:
             continue
@@ -53,8 +59,10 @@ def pairs(matrix, baseline):
         if kind == "baseline + X":
             parent = words[0] if len(words) > 1 else baseline
             yield kind, name, parent, label(words)
-        else:
+        elif kind == "best - X":
             yield kind, name, label(words), words[0]
+        else:
+            yield kind, name, words[0], label(words)
 
 
 def main():
@@ -75,15 +83,22 @@ def main():
     phases = defaultdict(list)  # (config, neurons, layers, phase) -> [ms]
     seconds = defaultdict(list)  # (config, neurons, layers) -> [s]
     failed = set()
+    seen = set()  # (config, neurons, layers) taken from an earlier directory
     for d in args.results:
+        here = set()
         for r in read_csv(d / "runs.csv"):
             key = (r["backend"], int(r["neurons"]), int(r["layers"]))
+            if key in seen:
+                continue
+            here.add(key)
             seconds[key].append(float(r["seconds"]))
             if r["pass"] != "true":
                 failed.add(key)
         for r in read_csv(d / "phases.csv"):
-            key = (r["backend"], int(r["neurons"]), int(r["layers"]), r["phase"])
-            phases[key].append(float(r["ms"]))
+            key = (r["backend"], int(r["neurons"]), int(r["layers"]))
+            if key in here:
+                phases[(*key, r["phase"])].append(float(r["ms"]))
+        seen |= here
 
     def kernel(config, n, l):
         parts = [phases.get((config, n, l, p)) for p in KERNEL_PHASES]

@@ -233,11 +233,105 @@ host too.
 
 `cuda_best` turns on every optimization that helps: GPU setup, K = 8,
 dedup every layer with backoff and the row list built on the GPU, and the
-few-row kernel for layers with at most 8 rows. `results/final/` has it and
-each ablation configuration at 1024 and 4096 neurons and every depth.
+few-row kernel for layers with at most 8 rows. It leaves out the tiled
+kernel, whose tile doesn't fit in shared memory at 16384 neurons and up; add
+it with `--set cuda.kernel=tiled --set cuda.images_per_thread=4` where it fits.
+`results/final/` has `cuda_best` and each ablation configuration at 1024 and
+4096 neurons and every depth.
 
 ```bash
 ./build/cuda-euler/apps/sdnn_run --backend cuda_best --size 1024 --layers 1920
+```
+
+## Results
+
+Euler, RTX 4000 Ada, medians from `results/final/`. Kernel time is the
+`layers`, `compact` and `dedup` phases; end-to-end is the whole run, which
+also counts upload, conversion and copying the result back.
+
+| network | `cuda` kernel / end-to-end (ms) | `cuda_best` kernel / end-to-end (ms) | end-to-end speedup |
+|---|---:|---:|---:|
+| 1024 × 120 | 952 / 1,018 | 11.8 / 34.3 | 30× |
+| 1024 × 480 | 3,828 / 3,927 | 13.0 / 53.1 | 74× |
+| 1024 × 1920 | 15,283 / 15,520 | 17.3 / 100.7 | 154× |
+| 4096 × 120 | 5,691 / 5,929 | 71.8 / 152.2 | 39× |
+| 4096 × 480 | 22,904 / 23,318 | 74.1 / 199.0 | 117× |
+| 4096 × 1920 | 91,594 / 93,038 | 82.4 / 377.0 | 247× |
+
+Taking one optimization out of `cuda_best` (`results/final/ablation.md`)
+slows its kernel time by 30–682× for dedup, 2.0–2.4× for coarsening, 1.1–1.7×
+for GPU compaction and up to 1.5× for the few-row kernel. GPU setup leaves
+kernel time alone and saves 2.0–4.1× end to end. Adding the tiled kernel
+(K = 4) to `cuda_best` speeds up its kernel time 1.33–1.41× at 4096 neurons
+and changes nothing at 1024 (`results/final/tiled/`, a later job on the same
+GPU model).
+
+![Kernel time against depth](results/final/figures/kernel_vs_depth.png)
+
+`cuda_best`'s kernel time barely grows with depth, so at 1920 layers it is
+below the times CoSpDNN (2025 champion, A800) and SNICIT (A6000) report. Those
+are the papers' own numbers, timed their own way on faster GPUs, not reruns.
+At 120 and 480 layers CoSpDNN is faster at both sizes, and SNICIT is faster at
+4096 neurons.
+
+![Active images and distinct rows per layer](results/final/figures/rows_per_layer.png)
+
+Over 99% of the images that die are gone by layer 10, so compaction has
+little left to drop after that; dedup keeps going until one distinct row is
+left (layer 28 at 1024 neurons, 24 at 4096) and every later layer computes
+that one row.
+
+![GPU time per layer](results/final/figures/layer_time.png)
+
+What remains is the first 15 layers: 56% of the GPU time at 1024 neurons and
+83% at 4096. At 4096 neurons a warp's loads for one ELL slot fall in 1–1.5
+cache lines in layers 1–8 and in about 19 in layers 9–20, the ones measured
+(`results/final/profile/gather_spread_*.csv`). That matches layer 9 taking
+4.5× as long as layer 8 despite having fewer rows. Staging rows in shared
+memory, as the tiled kernel does, targets these scattered loads.
+
+Thread coarsening loads each weight once for 8 rows instead of once per row.
+One full layer at 4096 neurons (layer 2, 60,000 rows, `ncu`):
+
+| | K = 1 | K = 8 |
+|---|---:|---:|
+| kernel time | 61.6 ms | 16.9 ms |
+| L2 traffic | 78.0 GB | 22.1 GB |
+| DRAM read + write | 1.95 GB | 1.95 GB |
+
+Both move about 1.3 TB/s through L2, so the time falls in proportion to the
+L2 traffic. DRAM traffic is one read and one write of the activations either
+way.
+
+![Where cuda_best's time goes](results/final/figures/phases_best.png)
+
+End to end, upload and conversion now dominate at 1920 layers.
+
+`results/final/` already holds every input of `plot_results.py`. To measure
+them again (needs the converted 1024 and 4096 datasets and a CUDA build):
+
+```bash
+cd python
+out=../results/final
+run=../build/cuda-euler/apps/sdnn_run
+for n in 1024 4096; do
+  uv run python ../scripts/row_profile.py $n 1920 $out/rows/rows_$n.csv
+  uv run python ../scripts/gather_spread.py $n 20 $out/profile/gather_spread_$n.csv
+  # per-layer GPU time: an nsys trace of one run, reduced to one row per layer
+  nsys profile --trace=cuda -o best_$n $run --backend cuda_best --size $n \
+    --layers 1920 --warmup 1 --repeat 1
+  nsys stats --report cuda_gpu_trace --format csv -o best_$n best_$n.nsys-rep
+  python3 ../scripts/nsys_layers.py best_${n}_cuda_gpu_trace.csv 1920 \
+    $out/profile/layers_${n}x1920.csv
+done
+# memory traffic of layer 2 at 4096 neurons
+for k in 1 8; do
+  ncu --kernel-name regex:ell_relu --launch-skip 1 --launch-count 1 --csv \
+    --page raw --metrics gpu__time_duration.sum,dram__bytes_read.sum,dram__bytes_write.sum,lts__t_bytes.sum,l1tex__t_bytes.sum,lts__t_sector_hit_rate.pct \
+    $run --backend cuda --set cuda.images_per_thread=$k --size 4096 --layers 120 \
+    --warmup 0 --repeat 1 | grep '^"' > $out/profile/ncu_layer2_4096_k$k.csv
+done
+uv run --group plots python ../scripts/plot_results.py $out
 ```
 
 ## Running

@@ -31,3 +31,6 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.4",
 ]
+plots = [
+    "matplotlib>=3.10",
+]

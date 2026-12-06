@@ -1,0 +1,10 @@
+# Tiled kernel on Euler: A2 (baseline + tiled) and cuda_best with the tiled
+# kernel, next to cuda_best in the same job. 4096 x K = 8 doesn't fit.
+sizes 1024 4096
+layers 120 480 1920
+cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4
+cuda_best
+cuda_best --set cuda.kernel=tiled --set cuda.images_per_thread=4
+cuda_best --set cuda.kernel=tiled --set cuda.images_per_thread=2
+sizes 1024
+cuda_best --set cuda.kernel=tiled
