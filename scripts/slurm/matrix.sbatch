@@ -16,8 +16,8 @@
 #   sbatch scripts/slurm/matrix.sbatch scripts/matrix/baseline.txt
 #
 # A job stops after 30 minutes, so run large matrices in parts: ablation.txt
-# takes about an hour on Euler; results/final/*/ holds the parts it was split
-# into.
+# takes about an hour on Euler; results/final/euler/*/ holds the parts it was
+# split into.
 #
 # Results go to results/<jobid>/ (runs.csv, phases.csv, failures.csv,
 # summary.txt, summary.csv, node.txt). Optional overrides (export before sbatch):

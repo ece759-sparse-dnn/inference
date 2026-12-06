@@ -236,7 +236,7 @@ dedup every layer with backoff and the row list built on the GPU, and the
 few-row kernel for layers with at most 8 rows. It leaves out the tiled
 kernel, whose tile doesn't fit in shared memory at 16384 neurons and up; add
 it with `--set cuda.kernel=tiled --set cuda.images_per_thread=4` where it fits.
-`results/final/` has `cuda_best` and each ablation configuration at 1024 and
+`results/final/euler/` has `cuda_best` and each ablation configuration at 1024 and
 4096 neurons and every depth.
 
 ```bash
@@ -245,7 +245,7 @@ it with `--set cuda.kernel=tiled --set cuda.images_per_thread=4` where it fits.
 
 ## Results
 
-Euler, RTX 4000 Ada, medians from `results/final/`. Kernel time is the
+Euler, RTX 4000 Ada, medians from `results/final/euler/`. Kernel time is the
 `layers`, `compact` and `dedup` phases; end-to-end is the whole run, which
 also counts upload, conversion and copying the result back.
 
@@ -258,15 +258,15 @@ also counts upload, conversion and copying the result back.
 | 4096 × 480 | 22,904 / 23,318 | 74.1 / 199.0 | 117× |
 | 4096 × 1920 | 91,594 / 93,038 | 82.4 / 377.0 | 247× |
 
-Taking one optimization out of `cuda_best` (`results/final/ablation.md`)
+Taking one optimization out of `cuda_best` (`results/final/euler/ablation.md`)
 slows its kernel time by 30–682× for dedup, 2.0–2.4× for coarsening, 1.1–1.7×
 for GPU compaction and up to 1.5× for the few-row kernel. GPU setup leaves
 kernel time alone and saves 2.0–4.1× end to end. Adding the tiled kernel
 (K = 4) to `cuda_best` speeds up its kernel time 1.33–1.41× at 4096 neurons
-and changes nothing at 1024 (`results/final/tiled/`, a later job on the same
+and changes nothing at 1024 (`results/final/euler/tiled/`, a later job on the same
 GPU model).
 
-![Kernel time against depth](results/final/figures/kernel_vs_depth.png)
+![Kernel time against depth](results/final/euler/figures/kernel_vs_depth.png)
 
 `cuda_best`'s kernel time barely grows with depth, so at 1920 layers it is
 below the times CoSpDNN (2025 champion, A800) and SNICIT (A6000) report. Those
@@ -274,19 +274,19 @@ are the papers' own numbers, timed their own way on faster GPUs, not reruns.
 At 120 and 480 layers CoSpDNN is faster at both sizes, and SNICIT is faster at
 4096 neurons.
 
-![Active images and distinct rows per layer](results/final/figures/rows_per_layer.png)
+![Active images and distinct rows per layer](results/final/euler/figures/rows_per_layer.png)
 
 Over 99% of the images that die are gone by layer 10, so compaction has
 little left to drop after that; dedup keeps going until one distinct row is
 left (layer 28 at 1024 neurons, 24 at 4096) and every later layer computes
 that one row.
 
-![GPU time per layer](results/final/figures/layer_time.png)
+![GPU time per layer](results/final/euler/figures/layer_time.png)
 
 What remains is the first 15 layers: 56% of the GPU time at 1024 neurons and
 83% at 4096. At 4096 neurons a warp's loads for one ELL slot fall in 1–1.5
 cache lines in layers 1–8 and in about 19 in layers 9–20, the ones measured
-(`results/final/profile/gather_spread_*.csv`). That matches layer 9 taking
+(`results/final/euler/profile/gather_spread_*.csv`). That matches layer 9 taking
 4.5× as long as layer 8 despite having fewer rows. Staging rows in shared
 memory, as the tiled kernel does, targets these scattered loads.
 
@@ -303,16 +303,16 @@ Both move about 1.3 TB/s through L2, so the time falls in proportion to the
 L2 traffic. DRAM traffic is one read and one write of the activations either
 way.
 
-![Where cuda_best's time goes](results/final/figures/phases_best.png)
+![Where cuda_best's time goes](results/final/euler/figures/phases_best.png)
 
 End to end, upload and conversion now dominate at 1920 layers.
 
-`results/final/` already holds every input of `plot_results.py`. To measure
+`results/final/euler/` already holds every input of `plot_results.py`. To measure
 them again (needs the converted 1024 and 4096 datasets and a CUDA build):
 
 ```bash
 cd python
-out=../results/final
+out=../results/final/euler
 run=../build/cuda-euler/apps/sdnn_run
 for n in 1024 4096; do
   uv run python ../scripts/row_profile.py $n 1920 $out/rows/rows_$n.csv

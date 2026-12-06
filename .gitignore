@@ -9,8 +9,10 @@ __pycache__/
 CMakeUserPresets.json
 compile_commands.json
 
-# Slurm outputs
-results/
+# Slurm outputs; results/final/ holds the curated results we keep
+# (results/* rather than results/ so the exception below can apply)
+results/*
+!results/final/
 sdnn-run-*.out
 sdnn-bench-*.out
 sdnn-build-*.out
