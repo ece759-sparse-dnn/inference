@@ -22,6 +22,8 @@
 #               MATRIX="scripts/matrix/baseline.txt ..."  run these matrix
 #               files at each SIZE instead of BACKENDS x DEPTHS (see
 #               scripts/bench_matrix.py)
+#               WARMUP=1  REPEAT=5  with MATRIX: bench_matrix.py --warmup and
+#               --repeat (REPS applies only without MATRIX)
 #               COMPARE=REV  with MATRIX: also build git revision REV (e.g.
 #               origin/main) in the same job and run the matrix with both
 #               builds interleaved, for a then-vs-now table on one GPU
@@ -149,6 +151,8 @@ for size in "${sizes[@]}"; do
       -a "backends = ${BACKENDS:-cuda}"
       -a "sdnn_args = ${SDNN_ARGS:-}"
       -a "matrix = ${MATRIX:-}"
+      -a "warmup = ${WARMUP:-1}"
+      -a "repeat = ${REPEAT:-5}"
       -a "compare_commit = $compare_commit"
       -a "compare_input = $compare_input"
     )

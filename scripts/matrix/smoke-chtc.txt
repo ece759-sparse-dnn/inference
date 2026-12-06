@@ -1,0 +1,11 @@
+# CHTC smoke for the large sizes, before the full scaling runs: does the build
+# work on the node's GPU, does 65536 x 1920 fit (about 32 GB of weights), and
+# how long does the baseline take per run (to size the scaling jobs)?
+#   MATRIX=scripts/matrix/smoke-chtc.txt REPEAT=1 \
+#     scripts/chtc/submit.sh bench 16384 65536 -- -a 'gpus_minimum_memory = 79000'
+sizes 16384 65536
+layers 120
+cuda
+cuda_best
+layers 1920
+cuda_best

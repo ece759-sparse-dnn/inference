@@ -5,7 +5,7 @@ container_image = osdf:///chtc$(staging)/$(sif)
 
 executable = scripts/chtc/bench.sh
 arguments  = $(size) $(out_tar)
-environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' MATRIX='$(matrix)' SDNN_COMMIT=$(commit) COMPARE_COMMIT=$(compare_commit)"
+environment = "DEPTHS='$(depths)' REPS=$(reps) BACKENDS='$(backends)' SDNN_ARGS='$(sdnn_args)' MATRIX='$(matrix)' WARMUP=$(warmup) REPEAT=$(repeat) SDNN_COMMIT=$(commit) COMPARE_COMMIT=$(compare_commit)"
 
 data_tar = sdnn-bin-neuron$(size)-v$(bin_version).tar
 out_tar  = results-$(size)-$(Cluster).$(Process).tar
