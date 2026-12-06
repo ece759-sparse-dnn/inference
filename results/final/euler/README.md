@@ -15,8 +15,8 @@ Each of `n*/` and `tiled/` is one job, small enough for Euler's 30-minute
 limit, with its matrix saved as the `.txt` file inside it. To rerun one:
 
 ```bash
-REQUIRE_GPU="NVIDIA RTX 4000 Ada Generation" RESULTS_DIR=results/final/n1024 \
-  sbatch scripts/slurm/matrix.sbatch results/final/n1024/n1024.txt
+REQUIRE_GPU="NVIDIA RTX 4000 Ada Generation" RESULTS_DIR=results/final/euler/n1024 \
+  sbatch scripts/slurm/matrix.sbatch results/final/euler/n1024/n1024.txt
 ```
 
 with `REPEAT=3` for `n4096-deep-a` and `n4096-deep-b` (one baseline run at
@@ -24,8 +24,8 @@ with `REPEAT=3` for `n4096-deep-a` and `n4096-deep-b` (one baseline run at
 `ablation.md` is
 
 ```bash
-python3 scripts/ablation_table.py results/final/n* results/final/tiled \
-  > results/final/ablation.md
+python3 scripts/ablation_table.py results/final/euler/n* results/final/euler/tiled \
+  > results/final/euler/ablation.md
 ```
 
 which takes `cuda_best` from `n*/`, the first directories listed.

@@ -1,6 +1,6 @@
 # baseline + X and best - X for every optimization. The text after # names
-# the optimization for scripts/ablation_table.py. results/final/ has the
-# parts the final Euler run used, each small enough for a 30-minute job.
+# the optimization for scripts/ablation_table.py. results/final/euler/ has
+# the parts the final Euler run used, each small enough for a 30-minute job.
 sizes 1024 4096
 layers 120 480 1920
 cuda

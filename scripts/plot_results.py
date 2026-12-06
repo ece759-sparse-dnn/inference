@@ -1,12 +1,12 @@
-"""Figures for results/final, written to results/final/figures/.
+"""Figures for results/final/euler, written to results/final/euler/figures/.
 
 - kernel_vs_depth.png: kernel time of `cuda` and `cuda_best` against depth,
   next to the times CoSpDNN and SNICIT report.
 - phases_best.png: where `cuda_best`'s end-to-end time goes.
 - rows_per_layer.png: active images and distinct rows after each layer
-  (results/final/rows/, from scripts/row_profile.py).
+  (results/final/euler/rows/, from scripts/row_profile.py).
 - layer_time.png: GPU time of each layer of `cuda_best` at 1920 layers
-  (results/final/profile/, from scripts/nsys_layers.py and
+  (results/final/euler/profile/, from scripts/nsys_layers.py and
   scripts/gather_spread.py).
 
 Kernel time is the layers + compact + dedup phases from summarize_matrix.py's
@@ -14,7 +14,7 @@ phases_summary.csv in the n*/ directories only: the main ablation run.
 tiled/ (the tiled kernel, which cuda_best leaves out) isn't plotted.
 
 Usage, from python/:
-    uv run --group plots python ../scripts/plot_results.py ../results/final
+    uv run --group plots python ../scripts/plot_results.py ../results/final/euler
 """
 
 import csv
@@ -286,7 +286,7 @@ def layer_time(profile_dir, out, early=15):
 
 
 def main():
-    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results/final")
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results/final/euler")
     out = root / "figures"
     out.mkdir(exist_ok=True)
     medians = phase_medians(root)
