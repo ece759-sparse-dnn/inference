@@ -1,0 +1,13 @@
+backend,neurons,layers,images,threads,seconds,edges_per_second,pass
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,1024,1920,60000,1,0.269652,1.39991e+13,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,4096,120,60000,1,0.235247,4.0116e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,4096,480,60000,1,0.628511,6.00605e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,4096,480,60000,1,0.460915,8.18995e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,1024,120,60000,1,0.051525,4.57894e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,4096,1920,60000,1,1.36017,1.11012e+13,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,1024,480,60000,1,0.0998192,9.45428e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,4096,120,60000,1,0.283062,3.33397e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,4096,1920,60000,1,2.03479,7.42068e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,1024,480,60000,1,0.100551,9.38543e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4,1024,1920,60000,1,0.25735,1.46682e+13,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,1024,120,60000,1,0.0523234,4.50907e+12,true
