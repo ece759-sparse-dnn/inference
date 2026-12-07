@@ -1,0 +1,4 @@
+neurons,layers,backend,seconds,edges_per_second,speedup_vs_baseline,speedup_vs_parent,runs
+65536,120,cuda_best,2.73086,5529200000000.0,,,1
+65536,480,cuda_best,3.19088,18928300000000.0,,,1
+65536,1920,cuda_best,6.82072,35420300000000.0,,,1

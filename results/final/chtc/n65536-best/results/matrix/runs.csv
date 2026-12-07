@@ -1,0 +1,4 @@
+backend,neurons,layers,images,threads,seconds,edges_per_second,pass
+cuda_best,65536,120,60000,8,2.73086,5.5292e+12,true
+cuda_best,65536,480,60000,8,3.19088,1.89283e+13,true
+cuda_best,65536,1920,60000,8,6.82072,3.54203e+13,true

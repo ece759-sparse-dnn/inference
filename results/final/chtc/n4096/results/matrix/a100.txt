@@ -1,0 +1,35 @@
+# Final A100 runs: scripts/matrix/ablation.txt at every size, plus the best
+# configuration that follows the challenge rules (compaction, no dedup). Run
+# one job per size on the same GPU model (see scripts/chtc/README.md):
+#   MATRIX=scripts/matrix/a100.txt scripts/chtc/submit.sh bench SIZE -- ...
+# Tables: python3 scripts/ablation_table.py DIR... --matrix scripts/matrix/a100.txt
+sizes 1024 4096 16384 65536
+layers 120 480 1920
+cuda
+cuda_compact8
+cuda_best
+
+# Rule-compliant best: cuda_best with dedup off turns compaction off too, so
+# compact every 8 layers instead; with and without the tiled kernel
+cuda_best --set cuda.dedup_every=0 --set cuda.compact_after=8 --set cuda.compact_every=8
+cuda_best --set cuda.dedup_every=0 --set cuda.compact_after=8 --set cuda.compact_every=8 --set cuda.kernel=tiled --set cuda.images_per_thread=4
+
+# baseline + X
+cuda --set cuda.images_per_thread=8                         # A1 coarsening
+cuda --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2 tiled kernel
+cuda --set cuda.setup=gpu                                   # B1 GPU setup
+cuda_compact8 --set cuda.compact_every=8                    # C1 repeated compaction
+cuda_compact8 --set cuda.compact_on=gpu                     # C2 GPU compaction
+cuda_dedup_auto                                             # dedup
+cuda_dedup_auto --set cuda.warp_rows=8                      # few-row kernel
+
+# best - X
+cuda_best --set cuda.images_per_thread=1                    # A1 coarsening
+cuda_best --set cuda.setup=host                             # B1 GPU setup
+cuda_best --set cuda.compact_on=host                        # C2 GPU compaction
+cuda_best --set cuda.dedup_every=0                          # dedup
+cuda_best --set cuda.warp_rows=0                            # few-row kernel
+
+# best + X: optimizations cuda_best leaves out because they don't work at every
+# size (a tile of K rows must fit in shared memory)
+cuda_best --set cuda.kernel=tiled --set cuda.images_per_thread=4  # A2 tiled kernel
