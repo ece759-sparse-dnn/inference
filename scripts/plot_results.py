@@ -297,7 +297,7 @@ def omp_scaling(openmp_dir, out, cores=24):
     fig, ax = plt.subplots(figsize=(7, 3.8))
     ax.plot([1, cores], [1, cores], color=GRAY, lw=1, ls=":", label="linear")
     ax.axvspan(cores, threads[-1] + 2, color=GRID, alpha=0.6, lw=0)
-    ax.text(cores + 1, 2, "two threads per core", fontsize=9, color=MUTED)
+    ax.text(cores + 1, 2, "more threads than cores", fontsize=9, color=MUTED)
     for schedule, color in (
         ("dynamic,1", BLUE),
         ("dynamic,64", AQUA),
