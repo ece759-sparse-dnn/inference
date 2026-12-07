@@ -1,0 +1,8 @@
+job:     145379   cpus: 48
+host:    euler03.engr.wisc.edu
+Model name:                              AMD EPYC 9254 24-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      24
+Socket(s):                               2
+NUMA node(s):                            2
+g++ (GCC) 15.2.0

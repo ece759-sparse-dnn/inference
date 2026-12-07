@@ -8,6 +8,8 @@
 - layer_time.png: GPU time of each layer of `cuda_best` at 1920 layers
   (results/final/euler/profile/, from scripts/nsys_layers.py and
   scripts/gather_spread.py).
+- omp_scaling.png: OpenMP speedup over one thread for each loop schedule
+  (results/final/euler/openmp/, from scripts/schedule_sweep.sh).
 
 Kernel time is the layers + compact + dedup phases from summarize_matrix.py's
 phases_summary.csv in the n*/ directories only: the main ablation run.
@@ -285,6 +287,41 @@ def layer_time(profile_dir, out, early=15):
     fig.savefig(out / "layer_time.png", dpi=200)
 
 
+def omp_scaling(openmp_dir, out, cores=24):
+    times = defaultdict(list)
+    for r in read_csv(openmp_dir / "sweep.csv"):
+        if r["backend"] == "openmp":
+            times[(r["schedule"], int(r["threads"]))].append(float(r["seconds"]))
+    medians = {k: sorted(v)[len(v) // 2] for k, v in times.items()}
+    threads = sorted({t for _, t in medians})
+    fig, ax = plt.subplots(figsize=(7, 3.8))
+    ax.plot([1, cores], [1, cores], color=GRAY, lw=1, ls=":", label="linear")
+    ax.axvspan(cores, threads[-1] + 2, color=GRID, alpha=0.6, lw=0)
+    ax.text(cores + 1, 2, "two threads per core", fontsize=9, color=MUTED)
+    for schedule, color in (
+        ("dynamic,1", BLUE),
+        ("dynamic,64", AQUA),
+        ("guided", YELLOW),
+        ("static", ORANGE),
+    ):
+        one = medians[(schedule, 1)]
+        speedup = [one / medians[(schedule, t)] for t in threads]
+        ax.plot(threads, speedup, color=color, lw=2, marker="o", ms=5, label=schedule)
+    ax.set_xlim(0, threads[-1] + 2)
+    ax.set_ylim(0, cores + 1)
+    ax.set_xticks(threads)
+    ax.set_xlabel("OpenMP threads")
+    ax.set_ylabel("speedup over 1 thread")
+    ax.legend(loc="upper left", fontsize=9)
+    ax.set_title(
+        "OpenMP strong scaling at 1024 x 120, 24 cores (Euler, medians)",
+        loc="left",
+        fontsize=12,
+    )
+    fig.tight_layout()
+    fig.savefig(out / "omp_scaling.png", dpi=200)
+
+
 def main():
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results/final/euler")
     out = root / "figures"
@@ -294,6 +331,7 @@ def main():
     phases_best(medians, out)
     rows_per_layer(root / "rows", out)
     layer_time(root / "profile", out)
+    omp_scaling(root / "openmp", out)
     print(f"wrote {out}")
 
 
