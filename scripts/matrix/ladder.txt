@@ -1,0 +1,19 @@
+# Ladder steps the CHTC scaling run (scaling.txt) doesn't cover, so the whole
+# ladder is measured on one GPU model. Each step adds one idea to the last:
+#   v0 serial | v1 openmp | v2 cuda | v3 + coarsening (K = 8)
+#   v4 + compaction after layer 8 and every 8 layers, on the GPU
+#   v5 cuda_coarse_dedup: row dedup every layer instead of v4's compaction
+#      (dead images are all-zero rows, so dedup removes them too), plus the
+#      few-row kernel
+#   v6 cuda_best: v5 + GPU setup
+# v2, v3, v5 and v6 come from scaling.txt. OpenMP uses OMP_SCHEDULE's default
+# (dynamic,1 in GCC's libgomp), which suits images that die at different layers.
+#   GPU='require_gpus = (DeviceName == "NVIDIA A100-SXM4-80GB")'
+#   CPUS=16 MATRIX=scripts/matrix/ladder.txt scripts/chtc/submit.sh bench 1024 4096 -- -a "$GPU"
+sizes 1024
+layers 120
+serial                                  # v0 serial
+openmp                                  # v1 openmp
+sizes 1024 4096
+layers 120 480 1920
+cuda --set cuda.images_per_thread=8 --set cuda.compact_after=8 --set cuda.compact_every=8 --set cuda.compact_on=gpu  # v4 compaction

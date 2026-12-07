@@ -1,5 +1,0 @@
-# Ladder v0-v1 (see README.md). One job; serial's time is unknown.
-sizes 1024
-layers 120
-serial    # v0 serial
-openmp    # v1 openmp

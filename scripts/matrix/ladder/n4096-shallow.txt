@@ -1,8 +1,0 @@
-# Ladder v2-v6 at 4096 neurons, 120 and 480 layers (see README.md).
-sizes 4096
-layers 120 480
-cuda                                                        # v2 baseline
-cuda --set cuda.images_per_thread=8                         # v3 coarsening
-cuda --set cuda.images_per_thread=8 --set cuda.compact_after=8 --set cuda.compact_every=8 --set cuda.compact_on=gpu  # v4 compaction
-cuda_coarse_dedup                                           # v5 dedup
-cuda_best                                                   # v6 GPU setup

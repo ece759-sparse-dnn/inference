@@ -1,6 +1,6 @@
 """Presentation figures, in the same style as plot_results.py.
 
-- ladder: one bar per cumulative step (scripts/matrix/ladder/README.md) at one
+- ladder: one bar per cumulative step (scripts/matrix/ladder.txt) at one
   size x depth, end-to-end median, log scale, with each step's speedup over
   the step before it.
 - scaling: edges/s against network size for `cuda` and `cuda_best`, one panel
@@ -9,13 +9,14 @@
 Both read summary.csv (from summarize_matrix.py) in the directories given and
 skip what is missing, printing what they skipped, so they run on partial data.
 
-Usage, from python/:
+Usage, from python/ (CHTC jobs unpacked as results/final/chtc/<job>/results/):
+    c=../results/final/chtc
     uv run --group plots python ../scripts/plot_presentation.py ladder \
-        ../results/final/euler/ladder.png ../results/final/euler/ladder/*
+        $c/figures/ladder.png $c/*/results/matrix
+    uv run --group plots python ../scripts/plot_presentation.py ladder \
+        $c/figures/ladder_4096x1920.png $c/*/results/matrix --neurons 4096 --layers 1920
     uv run --group plots python ../scripts/plot_presentation.py scaling \
-        ../results/final/scaling.png \
-        --machine "Euler, RTX 4000 Ada" ../results/final/euler/n* \
-        --machine "CHTC, <GPU>" ../results/final/chtc/*
+        $c/figures/scaling.png --machine "CHTC, A100-SXM4-80GB" $c/*/results/matrix
 """
 
 import argparse
@@ -166,6 +167,7 @@ def main():
         help="a machine's label, then its results directories (repeatable)",
     )
     args = parser.parse_args()
+    args.png.parent.mkdir(parents=True, exist_ok=True)
     if args.figure == "ladder":
         ladder(args.dirs, args.png, args.neurons, args.layers)
     else:
