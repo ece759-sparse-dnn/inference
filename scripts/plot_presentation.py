@@ -10,8 +10,9 @@
   from the kernels to the host.
 - coarsening: kernel-time speedup of K = 8 images per thread over K = 1 at
   each size, for one depth.
-- scaling: edges/s against network size for `cuda` and `cuda_best`, one panel
-  per depth, one line style per machine. Machines are never mixed in a line.
+- scaling: edges/s against network size for `cuda`, the best configuration
+  without dedup and `cuda_best`, one panel per depth, one line style per
+  machine. Machines are never mixed in a line.
 
 All read summary.csv and phases_summary.csv (from summarize_matrix.py) in the
 directories given and skip what is missing, printing what they skipped, so
@@ -28,7 +29,7 @@ measured only the steps the scaling jobs didn't):
         --neurons 4096 --layers 1920
     $p coarsening $c/figures/coarsening.png $c/scaling/n* $c/scaling-baseline/n*
     $p scaling $c/figures/scaling.png --machine "CHTC, A100-SXM4-80GB" \
-        $c/scaling/n* $c/scaling-baseline/n*
+        $c/scaling/n* $c/scaling-baseline/n* $c/a100/n*
 """
 
 import argparse
@@ -64,7 +65,15 @@ STEPS = [
 ]
 CPU_STEPS = {"serial", "OpenMP"}
 LIGHT_BLUE = "#a9cdf4"  # BLUE's tint: the same GPU step, end to end
-SCALING_CONFIGS = [("cuda", GRAY), ("cuda_best", BLUE)]
+# (configuration label, legend name, color). The middle line is the best
+# configuration the champions are compared with: dedup off, compaction every 8
+# layers (results/final/chtc/a100/, scripts/matrix/a100.txt).
+NO_DEDUP = "cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8"
+SCALING_CONFIGS = [
+    ("cuda", "cuda (baseline)", GRAY),
+    (NO_DEDUP, "best without dedup", ORANGE),
+    ("cuda_best", "cuda_best (with dedup)", BLUE),
+]
 MACHINE_STYLES = ["-", "--", ":"]
 
 
@@ -293,7 +302,7 @@ def scaling(machines, png):
     )
     for ax, layers in zip(axes[0], depths):
         for (machine, rows), style in zip(loaded, MACHINE_STYLES):
-            for config, color in SCALING_CONFIGS:
+            for config, _, color in SCALING_CONFIGS:
                 pts = sorted(
                     (n, float(r["edges_per_second"]))
                     for (b, n, d), (r, _) in rows.items()
@@ -310,9 +319,9 @@ def scaling(machines, png):
         ax.set_title(f"{layers} layers", loc="left", fontsize=11)
     axes[0][0].set_ylabel("edges/s, end to end (log scale)")
     handles = [
-        plt.Line2D([], [], color=c, lw=2, marker="o", ms=5) for _, c in SCALING_CONFIGS
+        plt.Line2D([], [], color=c, lw=2, marker="o", ms=5) for *_, c in SCALING_CONFIGS
     ]
-    labels = [c for c, _ in SCALING_CONFIGS]
+    labels = [name for _, name, _ in SCALING_CONFIGS]
     if len(machines) > 1:
         handles += [
             plt.Line2D([], [], color=INK, ls=s, lw=2)

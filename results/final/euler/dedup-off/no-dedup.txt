@@ -1,0 +1,6 @@
+# Best configuration without dedup (as in scripts/matrix/a100.txt): cuda_best
+# with dedup off, compacting every 8 layers instead, with and without tiling.
+sizes 1024 4096
+layers 120 480 1920
+cuda_best --set cuda.dedup_every=0 --set cuda.compact_after=8 --set cuda.compact_every=8
+cuda_best --set cuda.dedup_every=0 --set cuda.compact_after=8 --set cuda.compact_every=8 --set cuda.kernel=tiled --set cuda.images_per_thread=4

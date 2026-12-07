@@ -1,0 +1,31 @@
+
+=== 65536 neurons x 120 layers ===
+config         ms    edges/s  vs cuda  vs parent  runs
+---------  ------  ---------  -------  ---------  ----
+cuda_best  2730.9  5.529e+12        -          -     1
+
+median ms per phase
+config     init  upload  convert  layers  dedup  result   total
+---------  ----  ------  -------  ------  -----  ------  ------
+cuda_best   0.0  2012.3     96.8   596.0    6.1     0.2  2730.9
+
+=== 65536 neurons x 480 layers ===
+config         ms    edges/s  vs cuda  vs parent  runs
+---------  ------  ---------  -------  ---------  ----
+cuda_best  3190.9  1.893e+13        -          -     1
+
+median ms per phase
+config     init  upload  convert  layers  dedup  result   total
+---------  ----  ------  -------  ------  -----  ------  ------
+cuda_best   0.0  2254.9    302.1   608.0    6.1     0.2  3190.9
+
+=== 65536 neurons x 1920 layers ===
+config         ms    edges/s  vs cuda  vs parent  runs
+---------  ------  ---------  -------  ---------  ----
+cuda_best  6820.7  3.542e+13        -          -     1
+
+median ms per phase
+config     init  upload  convert  layers  dedup  result   total
+---------  ----  ------  -------  ------  -----  ------  ------
+cuda_best   0.0  4998.4   1112.3   673.3    6.1     0.2  6820.7
+

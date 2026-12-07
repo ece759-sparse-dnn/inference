@@ -6,12 +6,13 @@ the commit that added this directory, before its presets were merged into one
 shared definition (same option values). `tiled/` (27 runs) holds the tiled
 kernel lines, a few more tile sizes, and `cuda_best` again for comparison,
 built from main after the tiled kernel (#42) was merged; its `cuda_best` runs
-are within 1% of `n*/`. `node.txt` says `commit: unknown` because the tree was
+are within 1% of `n*/`. `dedup-off/` (12 runs) is the best configuration
+without dedup, built from the same tree as `tiled/`. `node.txt` says `commit: unknown` because the tree was
 copied to Euler without `.git`. All runs are `pass=true`, all on an NVIDIA RTX
 4000 Ada Generation (not the slower RTX 4000 SFF Ada that shares Euler's GPU
 nodes).
 
-Each of `n*/` and `tiled/` is one job, small enough for Euler's 30-minute
+Each of `n*/`, `tiled/` and `dedup-off/` is one job, small enough for Euler's 30-minute
 limit, with its matrix saved as the `.txt` file inside it. To rerun one:
 
 ```bash
