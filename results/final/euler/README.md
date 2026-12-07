@@ -41,4 +41,15 @@ The other directories hold what `scripts/plot_results.py` reads and writes
   for K = 1 and 8, and how many cache lines each layer's gathers touch
   (`scripts/gather_spread.py`, from the weights alone). The GPU measurements
   ran on the same RTX 4000 Ada (`node.txt`).
+- `openmp/`: the OpenMP schedule and thread sweep at 1024 × 120 on one Euler
+  node, 48 CPUs (24 cores, two hardware threads each), with the serial backend
+  for reference:
+
+  ```bash
+  REPS=3 SCHEDULES="static dynamic,1 dynamic,64 guided" THREADS="1 4 8 16 24 32 48" \
+    RESULTS_DIR=results/final/euler/openmp sbatch --cpus-per-task=48 scripts/slurm/bench.sbatch
+  ```
+
+  `summary.txt` is `scripts/summarize_sweep.py`'s output; every run is
+  `pass=true`.
 - `figures/`: the plots.

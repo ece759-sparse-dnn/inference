@@ -1,0 +1,40 @@
+
+median seconds (up to 3 reps)
+schedule            1        4        8       16       24       32       48
+dynamic,1       4.788    1.210    0.638    0.364    0.229    0.230    0.219
+dynamic,64      4.789    1.228    0.678    0.412    0.295    0.281    0.272
+guided          4.785    1.420    0.707    0.430    0.283    0.377    0.273
+static          4.786    1.454    0.816    0.463    0.344    0.404    0.320
+
+scaling: speedup over the same schedule at 1 thread
+schedule            1        4        8       16       24       32       48
+dynamic,1       1.00x    3.96x    7.51x   13.17x   20.91x   20.81x   21.86x
+dynamic,64      1.00x    3.90x    7.06x   11.64x   16.22x   17.04x   17.64x
+guided          1.00x    3.37x    6.77x   11.13x   16.93x   12.70x   17.56x
+static          1.00x    3.29x    5.87x   10.34x   13.92x   11.84x   14.98x
+
+serial baseline: 10.529 s (median of 3)
+(only meaningful if serial and openmp run the same algorithm)
+
+speedup over serial
+schedule            1        4        8       16       24       32       48
+dynamic,1       2.20x    8.70x   16.51x   28.95x   45.98x   45.77x   48.07x
+dynamic,64      2.20x    8.57x   15.53x   25.58x   35.66x   37.47x   38.78x
+guided          2.20x    7.41x   14.89x   24.50x   37.26x   27.93x   38.63x
+static          2.20x    7.24x   12.90x   22.74x   30.63x   26.05x   32.95x
+
+parallel efficiency (speedup / threads)
+schedule            1        4        8       16       24       32       48
+dynamic,1        2.20     2.18     2.06     1.81     1.92     1.43     1.00
+dynamic,64       2.20     2.14     1.94     1.60     1.49     1.17     0.81
+guided           2.20     1.85     1.86     1.53     1.55     0.87     0.80
+static           2.20     1.81     1.61     1.42     1.28     0.81     0.69
+
+best schedule per thread count
+    1 threads: guided       4.785 s  (2.20x)
+    4 threads: dynamic,1    1.210 s  (8.70x)
+    8 threads: dynamic,1    0.638 s  (16.51x)
+   16 threads: dynamic,1    0.364 s  (28.95x)
+   24 threads: dynamic,1    0.229 s  (45.98x)
+   32 threads: dynamic,1    0.230 s  (45.77x)
+   48 threads: dynamic,1    0.219 s  (48.07x)

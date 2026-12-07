@@ -337,6 +337,21 @@ done
 uv run --group plots python ../scripts/plot_results.py $out
 ```
 
+### OpenMP on Euler
+
+1024 × 120 on 24 cores of one Euler node (AMD EPYC 9254), four loop
+schedules at 1 to 48 threads, medians of 3 (`results/final/euler/openmp/`).
+
+![OpenMP strong scaling](results/final/euler/figures/omp_scaling.png)
+
+Images die at different layers (most within a few, about 1,800 run all 120),
+so the work per image is uneven and the schedule matters: one image at a time
+(`dynamic,1`) scales 20.9× on 24 cores, `static` 13.9×, and `guided` and
+`dynamic,64` fall in between. The second hardware thread of each core adds
+4–9%. One OpenMP thread (4.79 s) is already 2.2× faster than `serial`
+(10.53 s), which runs every image through every layer and allocates a vector
+per layer; 48 threads take 0.219 s, 48× faster than `serial`.
+
 ### A100 at every size (CHTC)
 
 CHTC, A100-SXM4-80GB, medians from `results/final/chtc/` (one job per size, all
