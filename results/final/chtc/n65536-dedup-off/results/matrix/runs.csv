@@ -1,0 +1,4 @@
+backend,neurons,layers,images,threads,seconds,edges_per_second,pass
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,65536,120,60000,8,6.60306,2.28674e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,65536,480,60000,8,21.2124,2.84729e+12,true
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8,65536,1920,60000,8,84.9569,2.8437e+12,true

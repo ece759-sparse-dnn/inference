@@ -1,0 +1,9 @@
+date:    2026-12-06T15:50:04
+host:    gpu2006
+commit:  afd7960
+dirty:   unknown
+gpu:     unknown
+binary:  build/cuda-chtc/apps/sdnn_run
+data:    /var/lib/condor/execute/slot2/dir_1770692/scratch/data
+command: scripts/bench_matrix.py build/cuda-chtc/apps/sdnn_run /var/lib/condor/execute/slot2/dir_1770692/scratch/results/matrix scripts/matrix/a100.txt --sizes 4096 --warmup 1 --repeat 5
+warmup:  1   repeat: 5   rounds: 1   seed: 759

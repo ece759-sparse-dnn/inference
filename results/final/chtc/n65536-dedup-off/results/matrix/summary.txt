@@ -1,0 +1,31 @@
+
+=== 65536 neurons x 120 layers ===
+config                                                                      ms    edges/s  vs cuda  vs parent  runs
+----------------------------------------------------------------------  ------  ---------  -------  ---------  ----
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8  6603.1  2.287e+12        -          -     1
+
+median ms per phase
+config                                                                  init  upload  convert  layers  compact  result   total
+----------------------------------------------------------------------  ----  ------  -------  ------  -------  ------  ------
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8   0.0  1538.3    100.3  4939.5      0.5     0.3  6603.1
+
+=== 65536 neurons x 480 layers ===
+config                                                                       ms    edges/s  vs cuda  vs parent  runs
+----------------------------------------------------------------------  -------  ---------  -------  ---------  ----
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8  21212.4  2.847e+12        -          -     1
+
+median ms per phase
+config                                                                  init  upload  convert   layers  compact  result    total
+----------------------------------------------------------------------  ----  ------  -------  -------  -------  ------  -------
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8   0.0  2971.1    301.7  17919.7      1.8     0.3  21212.4
+
+=== 65536 neurons x 1920 layers ===
+config                                                                       ms    edges/s  vs cuda  vs parent  runs
+----------------------------------------------------------------------  -------  ---------  -------  ---------  ----
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8  84956.9  2.844e+12        -          -     1
+
+median ms per phase
+config                                                                  init   upload  convert   layers  compact  result    total
+----------------------------------------------------------------------  ----  -------  -------  -------  -------  ------  -------
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8   0.0  13960.6   1110.8  69835.6      7.5     0.4  84956.9
+

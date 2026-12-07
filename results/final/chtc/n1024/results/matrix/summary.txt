@@ -1,0 +1,133 @@
+
+=== 1024 neurons x 120 layers ===
+config                                                                                                                ms    edges/s  vs cuda  vs parent  runs
+-----------------------------------------------------------------------------------------------------------------  -----  ---------  -------  ---------  ----
+cuda_best+cuda.kernel=tiled+cuda.images_per_thread=4                                                                33.6  7.027e+12   15.61x      1.03x     1
+cuda_best                                                                                                           34.5  6.842e+12   15.20x          -     1
+cuda_best+cuda.warp_rows=0                                                                                          35.5  6.652e+12   14.78x      0.97x     1
+cuda_best+cuda.images_per_thread=1                                                                                  37.3  6.322e+12   14.04x      0.92x     1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4   41.5  5.686e+12   12.63x      0.83x     1
+cuda_best+cuda.compact_on=host                                                                                      44.7  5.280e+12   11.73x      0.77x     1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8                                              45.2  5.223e+12   11.60x      0.76x     1
+cuda_best+cuda.setup=host                                                                                          185.2  1.274e+12    2.83x      0.19x     1
+cuda_dedup_auto+cuda.warp_rows=8                                                                                   197.4  1.195e+12    2.65x      1.00x     1
+cuda_dedup_auto                                                                                                    197.9  1.192e+12    2.65x          -     1
+cuda_compact8+cuda.compact_every=8                                                                                 203.8  1.158e+12    2.57x      1.03x     1
+cuda_compact8+cuda.compact_on=gpu                                                                                  206.4  1.143e+12    2.54x      1.02x     1
+cuda_compact8                                                                                                      210.7  1.120e+12    2.49x          -     1
+cuda_best+cuda.dedup_every=0                                                                                       248.8  9.483e+11    2.11x      0.14x     1
+cuda+cuda.kernel=tiled+cuda.images_per_thread=4                                                                    357.5  6.599e+11    1.47x      1.47x     1
+cuda+cuda.setup=gpu                                                                                                375.5  6.283e+11    1.40x      1.40x     1
+cuda+cuda.images_per_thread=8                                                                                      397.1  5.942e+11    1.32x      1.32x     1
+cuda                                                                                                               524.0  4.502e+11    1.00x          -     1
+
+median ms per phase
+config                                                                                                             init  upload  convert  layers  dedup  result  total  compact
+-----------------------------------------------------------------------------------------------------------------  ----  ------  -------  ------  -----  ------  -----  -------
+cuda_best+cuda.kernel=tiled+cuda.images_per_thread=4                                                                0.0    21.2      2.6     6.0    2.7     0.1   33.6        -
+cuda_best                                                                                                           0.0    21.2      2.6     6.8    2.7     0.1   34.5        -
+cuda_best+cuda.warp_rows=0                                                                                          0.0    21.3      2.6     7.8    2.7     0.1   35.5        -
+cuda_best+cuda.images_per_thread=1                                                                                  0.0    21.2      2.6     9.7    2.7     0.1   37.3        -
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4   0.0    21.2      2.6    16.2      -     0.2   41.5      0.3
+cuda_best+cuda.compact_on=host                                                                                      0.0    21.4      2.6     6.8   13.0     0.1   44.7        -
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8                                              0.0    21.3      2.6    19.9      -     0.2   45.2      0.3
+cuda_best+cuda.setup=host                                                                                           0.0    38.0    135.4     7.4    2.9     0.2  185.2        -
+cuda_dedup_auto+cuda.warp_rows=8                                                                                    0.0    37.4    134.7    10.7   13.2     0.1  197.4        -
+cuda_dedup_auto                                                                                                     0.0    38.2    134.8    10.8   13.4     0.1  197.9        -
+cuda_compact8+cuda.compact_every=8                                                                                  0.0    37.7    133.6    30.8      -     0.1  203.8      0.6
+cuda_compact8+cuda.compact_on=gpu                                                                                   0.0    37.7    134.8    32.4      -     0.3  206.4      0.0
+cuda_compact8                                                                                                       0.0    38.0    135.8    35.4      -     0.1  210.7      0.2
+cuda_best+cuda.dedup_every=0                                                                                        0.0    21.4      2.6   223.6      -     0.2  248.8        -
+cuda+cuda.kernel=tiled+cuda.images_per_thread=4                                                                     0.0    37.6    134.5   184.0      -     0.2  357.5        -
+cuda+cuda.setup=gpu                                                                                                 0.0    21.4      2.6   350.5      -     0.2  375.5        -
+cuda+cuda.images_per_thread=8                                                                                       0.0    37.5    133.5   224.5      -     0.2  397.1        -
+cuda                                                                                                                0.0    37.9    134.6   350.5      -     0.2  524.0        -
+
+=== 1024 neurons x 480 layers ===
+config                                                                                                                 ms    edges/s  vs cuda  vs parent  runs
+-----------------------------------------------------------------------------------------------------------------  ------  ---------  -------  ---------  ----
+cuda_best+cuda.kernel=tiled+cuda.images_per_thread=4                                                                 57.6  1.637e+13   29.13x      1.02x     1
+cuda_best                                                                                                            58.6  1.611e+13   28.66x          -     1
+cuda_best+cuda.images_per_thread=1                                                                                   61.1  1.545e+13   27.49x      0.96x     1
+cuda_best+cuda.warp_rows=0                                                                                           62.0  1.521e+13   27.06x      0.94x     1
+cuda_best+cuda.compact_on=host                                                                                       68.3  1.381e+13   24.57x      0.86x     1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4    86.8  1.088e+13   19.35x      0.68x     1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8                                               90.6  1.042e+13   18.54x      0.65x     1
+cuda_best+cuda.setup=host                                                                                           257.2  3.670e+12    6.53x      0.23x     1
+cuda_dedup_auto                                                                                                     273.6  3.449e+12    6.14x          -     1
+cuda_dedup_auto+cuda.warp_rows=8                                                                                    276.6  3.412e+12    6.07x      0.99x     1
+cuda_compact8+cuda.compact_every=8                                                                                  311.1  3.034e+12    5.40x      1.02x     1
+cuda_compact8                                                                                                       317.4  2.973e+12    5.29x          -     1
+cuda_compact8+cuda.compact_on=gpu                                                                                   324.5  2.908e+12    5.17x      0.98x     1
+cuda_best+cuda.dedup_every=0                                                                                        949.8  9.936e+11    1.77x      0.06x     1
+cuda+cuda.kernel=tiled+cuda.images_per_thread=4                                                                    1003.9  9.401e+11    1.67x      1.67x     1
+cuda+cuda.images_per_thread=8                                                                                      1167.8  8.081e+11    1.44x      1.44x     1
+cuda+cuda.setup=gpu                                                                                                1466.2  6.436e+11    1.15x      1.15x     1
+cuda                                                                                                               1679.1  5.620e+11    1.00x          -     1
+
+median ms per phase
+config                                                                                                             init  upload  convert  layers  dedup  result   total  compact
+-----------------------------------------------------------------------------------------------------------------  ----  ------  -------  ------  -----  ------  ------  -------
+cuda_best+cuda.kernel=tiled+cuda.images_per_thread=4                                                                0.0    40.5      5.5     7.8    2.7     0.1    57.6        -
+cuda_best                                                                                                           0.0    40.5      5.7     8.6    2.7     0.1    58.6        -
+cuda_best+cuda.images_per_thread=1                                                                                  0.0    40.3      5.5    11.4    2.7     0.1    61.1        -
+cuda_best+cuda.warp_rows=0                                                                                          0.0    40.3      5.4    12.5    2.7     0.1    62.0        -
+cuda_best+cuda.compact_on=host                                                                                      0.0    40.4      5.5     8.6   12.8     0.1    68.3        -
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4   0.0    40.5      5.5    38.5      -     0.2    86.8      1.1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8                                              0.0    40.4      5.4    42.3      -     0.2    90.6      1.1
+cuda_best+cuda.setup=host                                                                                           0.0    50.1    194.2     8.6    2.7     0.1   257.2        -
+cuda_dedup_auto                                                                                                     0.0    50.7    196.4    11.9   13.2     0.1   273.6        -
+cuda_dedup_auto+cuda.warp_rows=8                                                                                    0.0    50.8    198.7    12.6   13.5     0.1   276.6        -
+cuda_compact8+cuda.compact_every=8                                                                                  0.0    49.7    193.6    64.7      -     0.1   311.1      1.3
+cuda_compact8                                                                                                       0.0    50.1    195.0    71.0      -     0.1   317.4      0.1
+cuda_compact8+cuda.compact_on=gpu                                                                                   0.0    51.5    200.8    71.0      -     0.2   324.5      0.0
+cuda_best+cuda.dedup_every=0                                                                                        0.0    40.5      5.5   902.5      -     0.2   949.8        -
+cuda+cuda.kernel=tiled+cuda.images_per_thread=4                                                                     0.0    50.1    207.2   744.7      -     0.2  1003.9        -
+cuda+cuda.images_per_thread=8                                                                                       0.0    50.4    212.2   903.5      -     0.2  1167.8        -
+cuda+cuda.setup=gpu                                                                                                 0.0    47.3      5.5  1411.9      -     0.3  1466.2        -
+cuda                                                                                                                0.0    50.3    213.3  1414.2      -     0.3  1679.1        -
+
+=== 1024 neurons x 1920 layers ===
+config                                                                                                                 ms    edges/s  vs cuda  vs parent  runs
+-----------------------------------------------------------------------------------------------------------------  ------  ---------  -------  ---------  ----
+cuda_best+cuda.kernel=tiled+cuda.images_per_thread=4                                                                114.3  3.301e+13   55.27x      1.00x     1
+cuda_best                                                                                                           114.5  3.296e+13   55.17x          -     1
+cuda_best+cuda.images_per_thread=1                                                                                  117.7  3.208e+13   53.70x      0.97x     1
+cuda_best+cuda.compact_on=host                                                                                      124.5  3.033e+13   50.77x      0.92x     1
+cuda_best+cuda.warp_rows=0                                                                                          131.1  2.879e+13   48.20x      0.87x     1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4   228.8  1.650e+13   27.62x      0.50x     1
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8                                              234.2  1.612e+13   26.99x      0.49x     1
+cuda_best+cuda.setup=host                                                                                           573.2  6.585e+12   11.02x      0.20x     1
+cuda_dedup_auto+cuda.warp_rows=8                                                                                    581.8  6.489e+12   10.86x      1.01x     1
+cuda_dedup_auto                                                                                                     590.4  6.394e+12   10.70x          -     1
+cuda_compact8+cuda.compact_on=gpu                                                                                   787.6  4.793e+12    8.02x      1.00x     1
+cuda_compact8                                                                                                       787.9  4.791e+12    8.02x          -     1
+cuda_compact8+cuda.compact_every=8                                                                                  792.5  4.763e+12    7.97x      0.99x     1
+cuda+cuda.kernel=tiled+cuda.images_per_thread=4                                                                    3612.9  1.045e+12    1.75x      1.75x     1
+cuda_best+cuda.dedup_every=0                                                                                       3807.2  9.915e+11    1.66x      0.03x     1
+cuda+cuda.images_per_thread=8                                                                                      4275.1  8.830e+11    1.48x      1.48x     1
+cuda+cuda.setup=gpu                                                                                                5844.0  6.459e+11    1.08x      1.08x     1
+cuda                                                                                                               6319.3  5.974e+11    1.00x          -     1
+
+median ms per phase
+config                                                                                                             init  upload  convert  layers  dedup  result   total  compact
+-----------------------------------------------------------------------------------------------------------------  ----  ------  -------  ------  -----  ------  ------  -------
+cuda_best+cuda.kernel=tiled+cuda.images_per_thread=4                                                                0.0    79.2     16.1    15.1    2.7     0.1   114.3        -
+cuda_best                                                                                                           0.0    78.9     16.1    15.5    2.7     0.1   114.5        -
+cuda_best+cuda.images_per_thread=1                                                                                  0.0    79.1     16.1    18.4    2.7     0.1   117.7        -
+cuda_best+cuda.compact_on=host                                                                                      0.0    78.9     16.1    15.5   12.8     0.1   124.5        -
+cuda_best+cuda.warp_rows=0                                                                                          0.0    78.9     16.3    31.7    2.7     0.1   131.1        -
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8+cuda.kernel=tiled+cuda.images_per_thread=4   0.0    79.4     16.1   126.7      -     0.2   228.8      4.7
+cuda_best+cuda.dedup_every=0+cuda.compact_after=8+cuda.compact_every=8                                              0.0    79.1     16.4   131.9      -     0.2   234.2      4.7
+cuda_best+cuda.setup=host                                                                                           0.0   101.6    446.4    17.0    2.9     0.1   573.2        -
+cuda_dedup_auto+cuda.warp_rows=8                                                                                    0.0   100.8    446.7    20.4   13.2     0.1   581.8        -
+cuda_dedup_auto                                                                                                     0.0   101.2    451.8    22.3   13.3     0.1   590.4        -
+cuda_compact8+cuda.compact_on=gpu                                                                                   0.0   100.9    459.2   225.8      -     0.2   787.6      0.0
+cuda_compact8                                                                                                       0.0   101.1    459.2   226.1      -     0.1   787.9      0.1
+cuda_compact8+cuda.compact_every=8                                                                                  0.0   100.6    485.1   200.7      -     0.1   792.5      4.5
+cuda+cuda.kernel=tiled+cuda.images_per_thread=4                                                                     0.0   102.8    519.8  2989.2      -     0.3  3612.9        -
+cuda_best+cuda.dedup_every=0                                                                                        0.0   171.4     16.2  3618.1      -     0.3  3807.2        -
+cuda+cuda.images_per_thread=8                                                                                       0.0   101.1    550.3  3619.0      -     0.2  4275.1        -
+cuda+cuda.setup=gpu                                                                                                 0.0   171.5     16.2  5665.3      -     0.3  5844.0        -
+cuda                                                                                                                0.0   100.9    549.4  5668.2      -     0.3  6319.3        -
+
