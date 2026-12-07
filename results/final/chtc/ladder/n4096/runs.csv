@@ -1,0 +1,4 @@
+backend,neurons,layers,images,threads,seconds,edges_per_second,pass
+cuda+cuda.images_per_thread=8+cuda.compact_after=8+cuda.compact_every=8+cuda.compact_on=gpu,4096,480,60000,16,1.40466,2.68738e+12,true
+cuda+cuda.images_per_thread=8+cuda.compact_after=8+cuda.compact_every=8+cuda.compact_on=gpu,4096,1920,60000,16,3.80505,3.96828e+12,true
+cuda+cuda.images_per_thread=8+cuda.compact_after=8+cuda.compact_every=8+cuda.compact_on=gpu,4096,120,60000,16,0.862614,1.09402e+12,true

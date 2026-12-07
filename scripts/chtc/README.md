@@ -48,6 +48,7 @@ Set these as environment variables when calling `submit.sh bench`:
 | `CPUS` | `8` | requested CPUs, also `OMP_NUM_THREADS` |
 | `SDNN_ARGS` | — | extra `sdnn_run` flags, appended verbatim (no single quotes) |
 | `MATRIX` | — | matrix files to run instead of `BACKENDS` × `DEPTHS` (see the main README) |
+| `WARMUP`, `REPEAT` | `1`, `5` | with `MATRIX`: warmup and timed runs per configuration (`REPS` applies only without `MATRIX`) |
 | `COMPARE` | — | with `MATRIX`: also build this git revision and run both builds interleaved in the same job, e.g. `origin/main` |
 
 ```bash

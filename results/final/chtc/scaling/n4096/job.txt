@@ -1,0 +1,9 @@
+host:    gpu2009
+commit:  1d746b4
+cpu:     AMD EPYC 7513 32-Core Processor
+cpus:    8
+gpu:     NVIDIA A100-SXM4-80GB,12.8,81154
+cuda:    release 12.8, V12.8.93
+size:    4096   depths: 120 480 1920   reps: 3   backends: cuda
+args:    none
+compare: none

@@ -1,0 +1,4 @@
+neurons,layers,backend,seconds,edges_per_second,speedup_vs_baseline,speedup_vs_parent,runs
+4096,120,cuda+cuda.images_per_thread=8+cuda.compact_after=8+cuda.compact_every=8+cuda.compact_on=gpu,0.862614,1094020000000.0,,,1
+4096,480,cuda+cuda.images_per_thread=8+cuda.compact_after=8+cuda.compact_every=8+cuda.compact_on=gpu,1.40466,2687380000000.0,,,1
+4096,1920,cuda+cuda.images_per_thread=8+cuda.compact_after=8+cuda.compact_every=8+cuda.compact_on=gpu,3.80505,3968280000000.0,,,1

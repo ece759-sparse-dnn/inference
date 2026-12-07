@@ -22,6 +22,8 @@
 #               MATRIX="scripts/matrix/baseline.txt ..."  run these matrix
 #               files at each SIZE instead of BACKENDS x DEPTHS (see
 #               scripts/bench_matrix.py)
+#               WARMUP=1  REPEAT=5  with MATRIX: bench_matrix.py --warmup and
+#               --repeat (REPS applies only without MATRIX)
 #               COMPARE=REV  with MATRIX: also build git revision REV (e.g.
 #               origin/main) in the same job and run the matrix with both
 #               builds interleaved, for a then-vs-now table on one GPU
@@ -79,7 +81,10 @@ data_tar() { echo "sdnn-bin-neuron$1-v$bin_version.tar"; }
 declare -A data_disk=([1024]=2 [4096]=6 [16384]=22 [65536]=54)
 declare -A data_mem=([1024]=4GB [4096]=4GB [16384]=8GB [65536]=16GB)
 declare -A bench_disk=([1024]=2 [4096]=6 [16384]=22 [65536]=70)
-declare -A bench_mem=([1024]=4GB [4096]=8GB [16384]=24GB [65536]=48GB)
+# At 1920 layers every layer's CSR weights stay on the host (~8 GB at 16384,
+# ~32 GB at 65536), plus a host ELL copy as large with cuda.setup=host;
+# 48 GB was exceeded at 65536.
+declare -A bench_mem=([1024]=4GB [4096]=8GB [16384]=48GB [65536]=128GB)
 sif_gb=$(( ($(stat -c %s "$staging/$sif") + (1 << 30) - 1) >> 30 ))
 disk() { echo "$(( $1 + sif_gb + 2 ))GB"; }
 
@@ -149,6 +154,8 @@ for size in "${sizes[@]}"; do
       -a "backends = ${BACKENDS:-cuda}"
       -a "sdnn_args = ${SDNN_ARGS:-}"
       -a "matrix = ${MATRIX:-}"
+      -a "warmup = ${WARMUP:-1}"
+      -a "repeat = ${REPEAT:-5}"
       -a "compare_commit = $compare_commit"
       -a "compare_input = $compare_input"
     )

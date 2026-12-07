@@ -1,0 +1,10 @@
+neurons,layers,backend,seconds,edges_per_second,speedup_vs_baseline,speedup_vs_parent,runs
+65536,120,cuda_best,2.06596,7308699538713.237,,,1
+65536,120,cuda_coarse_dedup,14.8913,1013980035255.4847,,,1
+65536,120,cuda+cuda.images_per_thread=8,133.703,112933000000.0,,,1
+65536,480,cuda_best,2.83245,21323527614256.207,,,1
+65536,480,cuda_coarse_dedup,26.5778,2272491545237.0024,,,1
+65536,480,cuda+cuda.images_per_thread=8,535.399,112809000000.0,,,1
+65536,1920,cuda_best,7.39932,32650413281220.434,,,1
+65536,1920,cuda_coarse_dedup,88.6097,2726460601943.128,,,1
+65536,1920,cuda+cuda.images_per_thread=8,2160.92,111800000000.0,,,1

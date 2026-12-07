@@ -1,0 +1,32 @@
+
+=== 65536 neurons x 120 layers ===
+config        ms    edges/s  vs cuda  vs parent  runs
+------  --------  ---------  -------  ---------  ----
+cuda    118387.0  1.275e+11    1.00x          -     1
+
+median ms per phase
+config  init  convert  upload    layers  result     total
+------  ----  -------  ------  --------  ------  --------
+cuda     0.0  12826.6  2196.0  103355.0     0.5  118387.0
+
+=== 65536 neurons x 480 layers ===
+config        ms    edges/s  vs cuda  vs parent  runs
+------  --------  ---------  -------  ---------  ----
+cuda    467179.0  1.293e+11    1.00x          -     1
+
+median ms per phase
+config  init  convert  upload    layers  result     total
+------  ----  -------  ------  --------  ------  --------
+cuda     0.0  26441.5  3325.2  437414.0     0.8  467179.0
+
+=== 65536 neurons x 1920 layers ===
+config         ms    edges/s  vs cuda  vs parent  runs
+------  ---------  ---------  -------  ---------  ----
+cuda    1863450.0  1.296e+11    1.00x          -     1
+
+median ms per phase
+config  init  convert  upload     layers  result      total
+------  ----  -------  ------  ---------  ------  ---------
+cuda     0.0  79614.7  9677.1  1774400.0     0.5  1863450.0
+
+wrote /var/lib/condor/execute/slot2/dir_1402706/scratch/results/matrix/summary.csv and /var/lib/condor/execute/slot2/dir_1402706/scratch/results/matrix/phases_summary.csv
