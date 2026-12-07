@@ -1,0 +1,44 @@
+
+=== 65536 neurons x 120 layers ===
+config                               ms    edges/s  vs cuda  vs parent  runs
+-----------------------------  --------  ---------  -------  ---------  ----
+cuda_best                        2066.0  7.309e+12        -          -     1
+cuda_coarse_dedup               14891.3  1.014e+12        -          -     1
+cuda+cuda.images_per_thread=8  133703.0  1.129e+11        -          -     1
+
+median ms per phase
+config                         init  upload  convert    layers  dedup  result     total
+-----------------------------  ----  ------  -------  --------  -----  ------  --------
+cuda_best                       0.0  1355.5     96.2     598.5    6.1     0.1    2066.0
+cuda_coarse_dedup               0.0  2261.2  11989.2     589.9    6.1     0.1   14891.3
+cuda+cuda.images_per_thread=8   0.0  2229.5  12859.4  118599.0      -     0.4  133703.0
+
+=== 65536 neurons x 480 layers ===
+config                               ms    edges/s  vs cuda  vs parent  runs
+-----------------------------  --------  ---------  -------  ---------  ----
+cuda_best                        2832.5  2.132e+13        -          -     1
+cuda_coarse_dedup               26577.8  2.272e+12        -          -     1
+cuda+cuda.images_per_thread=8  535399.0  1.128e+11        -          -     1
+
+median ms per phase
+config                         init  upload  convert    layers  dedup  result     total
+-----------------------------  ----  ------  -------  --------  -----  ------  --------
+cuda_best                       0.0  1899.7    301.0     607.8    6.0     0.1    2832.4
+cuda_coarse_dedup               0.0  3420.5  22495.2     605.6    6.2     0.2   26577.8
+cuda+cuda.images_per_thread=8   0.0  2968.3  23164.4  509251.0      -     0.4  535399.0
+
+=== 65536 neurons x 1920 layers ===
+config                                ms    edges/s  vs cuda  vs parent  runs
+-----------------------------  ---------  ---------  -------  ---------  ----
+cuda_best                         7399.3  3.265e+13        -          -     1
+cuda_coarse_dedup                88609.7  2.726e+12        -          -     1
+cuda+cuda.images_per_thread=8  2160920.0  1.118e+11        -          -     1
+
+median ms per phase
+config                         init  upload  convert     layers  dedup  result      total
+-----------------------------  ----  ------  -------  ---------  -----  ------  ---------
+cuda_best                       0.0  5527.5   1115.9      671.4    6.1     0.1     7399.3
+cuda_coarse_dedup               0.0  8034.1  78651.4      672.6    6.0     0.1    88609.7
+cuda+cuda.images_per_thread=8   0.0  7914.0  81493.3  2071550.0      -     0.5  2160920.0
+
+wrote /var/lib/condor/execute/slot2/dir_1834538/scratch/results/matrix/summary.csv and /var/lib/condor/execute/slot2/dir_1834538/scratch/results/matrix/phases_summary.csv

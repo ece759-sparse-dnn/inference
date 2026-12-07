@@ -1,0 +1,13 @@
+backend,neurons,layers,images,threads,seconds,edges_per_second,pass
+cuda+cuda.images_per_thread=8,4096,1920,60000,8,25.7452,5.86497e+11,true
+cuda,4096,120,60000,8,2.93364,3.21688e+11,true
+cuda_coarse_dedup,4096,480,60000,8,1.53347,2.46165e+12,true
+cuda,4096,480,60000,8,9.47308,3.98484e+11,true
+cuda_best,4096,120,60000,8,0.141851,6.65288e+12,true
+cuda,4096,1920,60000,8,36.1149,4.18096e+11,true
+cuda_best,4096,480,60000,8,0.203548,1.85454e+13,true
+cuda_coarse_dedup,4096,120,60000,8,0.858179,1.09968e+12,true
+cuda_coarse_dedup,4096,1920,60000,8,3.57181,4.22741e+12,true
+cuda+cuda.images_per_thread=8,4096,480,60000,8,6.88733,5.4809e+11,true
+cuda_best,4096,1920,60000,8,0.475684,3.17427e+13,true
+cuda+cuda.images_per_thread=8,4096,120,60000,8,2.16906,4.35081e+11,true

@@ -1,0 +1,7 @@
+# The `cuda` baseline at 65536 neurons, on its own because each 1920-layer run
+# is estimated at tens of minutes (check the smoke job's 120-layer time x 16).
+#   MATRIX=scripts/matrix/scaling-baseline.txt REPEAT=3 \
+#     scripts/chtc/submit.sh bench 65536 -- -a 'gpus_minimum_memory = 79000'
+sizes 65536
+layers 120 480 1920
+cuda                                    # v2 baseline

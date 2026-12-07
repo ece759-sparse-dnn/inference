@@ -1,0 +1,9 @@
+date:    2026-12-05T22:16:34
+host:    gpu2009
+commit:  1d746b4
+dirty:   unknown
+gpu:     unknown
+binary:  build/cuda-chtc/apps/sdnn_run
+data:    /var/lib/condor/execute/slot2/dir_456999/scratch/data
+command: scripts/bench_matrix.py build/cuda-chtc/apps/sdnn_run /var/lib/condor/execute/slot2/dir_456999/scratch/results/matrix scripts/matrix/scaling.txt --sizes 4096 --warmup 1 --repeat 5
+warmup:  1   repeat: 5   rounds: 1   seed: 759

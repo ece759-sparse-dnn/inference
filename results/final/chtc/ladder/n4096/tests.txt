@@ -1,0 +1,447 @@
+Running main() from /var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/build/cuda-chtc/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 166 tests from 16 test suites.
+[----------] Global test environment set-up.
+[----------] 1 test from Dataset
+[ RUN      ] Dataset.Load1024
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_dataset.cpp:13: Skipped
+no converted dataset at "/var/lib/condor/execute/slot2/dir_2005457/scratch/data/bin/neuron1024"
+
+[  SKIPPED ] Dataset.Load1024 (0 ms)
+[----------] 1 test from Dataset (0 ms total)
+
+[----------] 6 tests from Dense
+[ RUN      ] Dense.FromCsr
+[       OK ] Dense.FromCsr (0 ms)
+[ RUN      ] Dense.EmplaceOverwritesOutput
+[       OK ] Dense.EmplaceOverwritesOutput (0 ms)
+[ RUN      ] Dense.RowRange
+[       OK ] Dense.RowRange (0 ms)
+[ RUN      ] Dense.OutOfRangeColumnThrows
+[       OK ] Dense.OutOfRangeColumnThrows (0 ms)
+[ RUN      ] Dense.BadIndptrThrows
+[       OK ] Dense.BadIndptrThrows (0 ms)
+[ RUN      ] Dense.WrongOutputSizeThrows
+[       OK ] Dense.WrongOutputSizeThrows (0 ms)
+[----------] 6 tests from Dense (0 ms total)
+
+[----------] 1 test from Version
+[ RUN      ] Version.Nonempty
+[       OK ] Version.Nonempty (0 ms)
+[----------] 1 test from Version (0 ms total)
+
+[----------] 2 tests from CudaCompaction
+[ RUN      ] CudaCompaction.PreservesOriginalIdsAsRowsDie
+[       OK ] CudaCompaction.PreservesOriginalIdsAsRowsDie (201 ms)
+[ RUN      ] CudaCompaction.RepeatedCompactionComposesIds
+[       OK ] CudaCompaction.RepeatedCompactionComposesIds (5 ms)
+[----------] 2 tests from CudaCompaction (206 ms total)
+
+[----------] 2 tests from CudaDedup
+[ RUN      ] CudaDedup.MergedRowsKeepEveryImage
+[       OK ] CudaDedup.MergedRowsKeepEveryImage (11 ms)
+[ RUN      ] CudaDedup.RowsThatBecomeEqualAreMerged
+[       OK ] CudaDedup.RowsThatBecomeEqualAreMerged (5 ms)
+[----------] 2 tests from CudaDedup (17 ms total)
+
+[----------] 9 tests from SetOption
+[ RUN      ] SetOption.ParsesInteger
+[       OK ] SetOption.ParsesInteger (0 ms)
+[ RUN      ] SetOption.ImagesPerThreadMustBeInstantiated
+[       OK ] SetOption.ImagesPerThreadMustBeInstantiated (0 ms)
+[ RUN      ] SetOption.UnknownKeyThrows
+[       OK ] SetOption.UnknownKeyThrows (0 ms)
+[ RUN      ] SetOption.MalformedValueThrows
+[       OK ] SetOption.MalformedValueThrows (0 ms)
+[ RUN      ] SetOption.OutOfRangeIntegerThrows
+[       OK ] SetOption.OutOfRangeIntegerThrows (0 ms)
+[ RUN      ] SetOption.MalformedEnumThrows
+[       OK ] SetOption.MalformedEnumThrows (0 ms)
+[ RUN      ] SetOption.DefaultsAreAccepted
+[       OK ] SetOption.DefaultsAreAccepted (0 ms)
+[ RUN      ] SetOption.SelectsTiledKernel
+[       OK ] SetOption.SelectsTiledKernel (0 ms)
+[ RUN      ] SetOption.PendingOptimizationsAreRejected
+[       OK ] SetOption.PendingOptimizationsAreRejected (0 ms)
+[----------] 9 tests from SetOption (0 ms total)
+
+[----------] 2 tests from Validate
+[ RUN      ] Validate.AcceptsDefaultsAndEveryPreset
+[       OK ] Validate.AcceptsDefaultsAndEveryPreset (0 ms)
+[ RUN      ] Validate.RejectsEachRule
+[       OK ] Validate.RejectsEachRule (0 ms)
+[----------] 2 tests from Validate (0 ms total)
+
+[----------] 2 tests from Accepts
+[ RUN      ] Accepts.MatchesOptionGroup
+[       OK ] Accepts.MatchesOptionGroup (0 ms)
+[ RUN      ] Accepts.RegisteredCpuBackendsRejectGpuOptions
+[       OK ] Accepts.RegisteredCpuBackendsRejectGpuOptions (0 ms)
+[----------] 2 tests from Accepts (0 ms total)
+
+[----------] 1 test from Backends
+[ RUN      ] Backends.PresetNamesAreUnique
+[       OK ] Backends.PresetNamesAreUnique (0 ms)
+[----------] 1 test from Backends (0 ms total)
+
+[----------] 7 tests from Ell
+[ RUN      ] Ell.FromTranspose
+[       OK ] Ell.FromTranspose (0 ms)
+[ RUN      ] Ell.EmplaceOverwritesOutput
+[       OK ] Ell.EmplaceOverwritesOutput (0 ms)
+[ RUN      ] Ell.IrregularColumnsThrow
+[       OK ] Ell.IrregularColumnsThrow (0 ms)
+[ RUN      ] Ell.OutOfRangeColumnThrows
+[       OK ] Ell.OutOfRangeColumnThrows (0 ms)
+[ RUN      ] Ell.WrongOutputSizeThrows
+[       OK ] Ell.WrongOutputSizeThrows (0 ms)
+[ RUN      ] Ell.LayersFromTranspose
+[       OK ] Ell.LayersFromTranspose (0 ms)
+[ RUN      ] Ell.TooManyLayersThrows
+[       OK ] Ell.TooManyLayersThrows (0 ms)
+[----------] 7 tests from Ell (0 ms total)
+
+[----------] 11 tests from SyntheticNetworks
+[ RUN      ] SyntheticNetworks.ReferenceMatchesHandComputedRing
+[       OK ] SyntheticNetworks.ReferenceMatchesHandComputedRing (0 ms)
+[ RUN      ] SyntheticNetworks.RandomNetworksAreRegular
+[       OK ] SyntheticNetworks.RandomNetworksAreRegular (7 ms)
+[ RUN      ] SyntheticNetworks.RandomNetworksAreMeaningful
+[       OK ] SyntheticNetworks.RandomNetworksAreMeaningful (17 ms)
+[ RUN      ] SyntheticNetworks.CudaRejectsIrregularColumns
+[       OK ] SyntheticNetworks.CudaRejectsIrregularColumns (0 ms)
+[ RUN      ] SyntheticNetworks.CudaCoarseningMatchesReferenceForEveryK
+[       OK ] SyntheticNetworks.CudaCoarseningMatchesReferenceForEveryK (182 ms)
+[ RUN      ] SyntheticNetworks.CudaWarpKernelMatchesReference
+[       OK ] SyntheticNetworks.CudaWarpKernelMatchesReference (716 ms)
+[ RUN      ] SyntheticNetworks.CudaTiledKernelMatchesReference
+[       OK ] SyntheticNetworks.CudaTiledKernelMatchesReference (1542 ms)
+[ RUN      ] SyntheticNetworks.CudaTiledFallsBackToEllForFewRows
+[       OK ] SyntheticNetworks.CudaTiledFallsBackToEllForFewRows (88 ms)
+[ RUN      ] SyntheticNetworks.CudaTiledRejectsTilesThatDontFit
+[       OK ] SyntheticNetworks.CudaTiledRejectsTilesThatDontFit (0 ms)
+[ RUN      ] SyntheticNetworks.CudaGpuSetupRejectsIrregularColumns
+[       OK ] SyntheticNetworks.CudaGpuSetupRejectsIrregularColumns (0 ms)
+[ RUN      ] SyntheticNetworks.CudaBatchingMatchesReference
+[       OK ] SyntheticNetworks.CudaBatchingMatchesReference (105549 ms)
+[----------] 11 tests from SyntheticNetworks (108103 ms total)
+
+[----------] 5 tests from Phases
+[ RUN      ] Phases.RecordWithoutTimesIsANoOp
+[       OK ] Phases.RecordWithoutTimesIsANoOp (0 ms)
+[ RUN      ] Phases.RecordAppendsInOrderThroughConstOptions
+[       OK ] Phases.RecordAppendsInOrderThroughConstOptions (0 ms)
+[ RUN      ] Phases.CpuBackendsIgnoreTimes
+[       OK ] Phases.CpuBackendsIgnoreTimes (1 ms)
+[ RUN      ] Phases.CudaRecordsEachPhaseWithoutChangingTheResult
+[       OK ] Phases.CudaRecordsEachPhaseWithoutChangingTheResult (2 ms)
+[ RUN      ] Phases.CudaRecordsDedupWithoutChangingTheResult
+[       OK ] Phases.CudaRecordsDedupWithoutChangingTheResult (2 ms)
+[----------] 5 tests from Phases (6 ms total)
+
+[----------] 7 tests from RowGroups
+[ RUN      ] RowGroups.CompactionKeepsActiveRowsInOrder
+[       OK ] RowGroups.CompactionKeepsActiveRowsInOrder (0 ms)
+[ RUN      ] RowGroups.CandidatesAreFirstActiveRowWithTheSameHash
+[       OK ] RowGroups.CandidatesAreFirstActiveRowWithTheSameHash (0 ms)
+[ RUN      ] RowGroups.DedupMergesVerifiedRows
+[       OK ] RowGroups.DedupMergesVerifiedRows (0 ms)
+[ RUN      ] RowGroups.HashCollisionKeepsRowsApart
+[       OK ] RowGroups.HashCollisionKeepsRowsApart (0 ms)
+[ RUN      ] RowGroups.AllDistinctIsIdentity
+[       OK ] RowGroups.AllDistinctIsIdentity (0 ms)
+[ RUN      ] RowGroups.DedupRejectsBadCandidates
+[       OK ] RowGroups.DedupRejectsBadCandidates (0 ms)
+[ RUN      ] RowGroups.ReductionsComposeThroughTheImageMap
+[       OK ] RowGroups.ReductionsComposeThroughTheImageMap (0 ms)
+[----------] 7 tests from RowGroups (0 ms total)
+
+[----------] 11 tests from AllBackends/BackendTest
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/serial
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/serial (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/openmp
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/openmp (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_compact8
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_compact8 (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_coarse
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_coarse (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_gpu_setup
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_gpu_setup (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_dedup_auto
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_dedup_auto (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_coarse_dedup
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_coarse_dedup (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_best
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_best (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_tiled
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_tiled (0 ms)
+[ RUN      ] AllBackends/BackendTest.MatchesTruth/cuda_tiled_dedup
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_backends.cpp:33: Skipped
+no converted dataset
+
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_tiled_dedup (0 ms)
+[----------] 11 tests from AllBackends/BackendTest (0 ms total)
+
+[----------] 55 tests from AllBackends/SyntheticBackend
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/serial
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/serial (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/openmp
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/openmp (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_compact8
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_synthetic.cpp:303: Skipped
+cuda_compact8 needs more than 8 layers
+
+[  SKIPPED ] AllBackends/SyntheticBackend.RingNetwork/cuda_compact8 (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_coarse
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_coarse (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_gpu_setup
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_gpu_setup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_dedup_auto
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_dedup_auto (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_coarse_dedup
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_coarse_dedup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_best
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_best (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_tiled
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_tiled (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RingNetwork/cuda_tiled_dedup
+[       OK ] AllBackends/SyntheticBackend.RingNetwork/cuda_tiled_dedup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/serial
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/serial (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/openmp
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/openmp (5 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_compact8
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_synthetic.cpp:303: Skipped
+cuda_compact8 needs more than 8 layers
+
+[  SKIPPED ] AllBackends/SyntheticBackend.AllImagesDie/cuda_compact8 (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_coarse
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_coarse (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_gpu_setup
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_gpu_setup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_dedup_auto
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_dedup_auto (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_coarse_dedup
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_coarse_dedup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_best
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_best (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_tiled
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_tiled (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.AllImagesDie/cuda_tiled_dedup
+[       OK ] AllBackends/SyntheticBackend.AllImagesDie/cuda_tiled_dedup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/serial
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/serial (60 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/openmp
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/openmp (9 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda (14 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_compact8
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_compact8 (10 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_coarse
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_coarse (13 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_gpu_setup
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_gpu_setup (16 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_dedup_auto
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_dedup_auto (22 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_coarse_dedup
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_coarse_dedup (26 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_best
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_best (28 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_tiled
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_tiled (13 ms)
+[ RUN      ] AllBackends/SyntheticBackend.RepeatedImages/cuda_tiled_dedup
+[       OK ] AllBackends/SyntheticBackend.RepeatedImages/cuda_tiled_dedup (27 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/serial
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/serial (31 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/openmp
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/openmp (8 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda (12 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_compact8
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_compact8 (8 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_coarse
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_coarse (11 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_gpu_setup
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_gpu_setup (13 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_dedup_auto
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_dedup_auto (17 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_coarse_dedup
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_coarse_dedup (18 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_best
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_best (19 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_tiled
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_tiled (11 ms)
+[ RUN      ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_tiled_dedup
+[       OK ] AllBackends/SyntheticBackend.SaturatingRowsConverge/cuda_tiled_dedup (17 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/serial
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/serial (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/openmp
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/openmp (2 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_compact8
+/var/lib/condor/execute/slot2/dir_2005457/scratch/sdnn/tests/test_synthetic.cpp:303: Skipped
+cuda_compact8 needs more than 8 layers
+
+[  SKIPPED ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_compact8 (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_coarse
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_coarse (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_gpu_setup
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_gpu_setup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_dedup_auto
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_dedup_auto (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_coarse_dedup
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_coarse_dedup (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_best
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_best (1 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_tiled
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_tiled (0 ms)
+[ RUN      ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_tiled_dedup
+[       OK ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_tiled_dedup (1 ms)
+[----------] 55 tests from AllBackends/SyntheticBackend (450 ms total)
+
+[----------] 44 tests from AllBackends/SyntheticRandom
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/serial_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/serial_n64_seed1 (20 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/serial_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/serial_n64_seed2 (22 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/serial_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/serial_n300_two_blocks (18 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/serial_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/serial_n96_width32 (43 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/openmp_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/openmp_n64_seed1 (3 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/openmp_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/openmp_n64_seed2 (4 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/openmp_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/openmp_n300_two_blocks (6 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/openmp_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/openmp_n96_width32 (8 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_n64_seed1 (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_n64_seed2 (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_n300_two_blocks (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_n96_width32 (13 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n64_seed1 (6 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n64_seed2 (7 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n300_two_blocks (6 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_compact8_n96_width32 (10 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n64_seed1 (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n64_seed2 (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n300_two_blocks (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_n96_width32 (14 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n64_seed1 (11 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n64_seed2 (11 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n300_two_blocks (11 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_gpu_setup_n96_width32 (17 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n64_seed1 (16 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n64_seed2 (17 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n300_two_blocks (10 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_dedup_auto_n96_width32 (20 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n64_seed1 (21 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n64_seed2 (22 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n300_two_blocks (12 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_coarse_dedup_n96_width32 (28 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n64_seed1 (23 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n64_seed2 (24 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n300_two_blocks (14 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_best_n96_width32 (31 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n64_seed1 (10 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n64_seed2 (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n300_two_blocks (9 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_n96_width32 (14 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n64_seed1
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n64_seed1 (20 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n64_seed2
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n64_seed2 (21 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n300_two_blocks
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n300_two_blocks (12 ms)
+[ RUN      ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n96_width32
+[       OK ] AllBackends/SyntheticRandom.MatchesReference/cuda_tiled_dedup_n96_width32 (26 ms)
+[----------] 44 tests from AllBackends/SyntheticRandom (666 ms total)
+
+[----------] Global test environment tear-down
+[==========] 166 tests from 16 test suites ran. (109452 ms total)
+[  PASSED  ] 151 tests.
+[  SKIPPED ] 15 tests, listed below:
+[  SKIPPED ] Dataset.Load1024
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/serial
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/openmp
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_compact8
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_coarse
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_gpu_setup
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_dedup_auto
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_coarse_dedup
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_best
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_tiled
+[  SKIPPED ] AllBackends/BackendTest.MatchesTruth/cuda_tiled_dedup
+[  SKIPPED ] AllBackends/SyntheticBackend.RingNetwork/cuda_compact8
+[  SKIPPED ] AllBackends/SyntheticBackend.AllImagesDie/cuda_compact8
+[  SKIPPED ] AllBackends/SyntheticBackend.NoPixelsNeverActive/cuda_compact8

@@ -1,0 +1,13 @@
+# Scaling slide: edges/s from 1024 to 65536 neurons on one CHTC GPU model.
+# One job per size; pin the GPU model seen in the smoke job's node.txt, e.g.
+#   MATRIX=scripts/matrix/scaling.txt scripts/chtc/submit.sh bench 1024 4096 16384 \
+#     -- -a 'gpus_minimum_memory = 79000'
+# The baseline at 65536 is slow; scaling-baseline.txt runs it in its own job
+# so these results come back even if that one runs long.
+sizes 1024 4096 16384 65536
+layers 120 480 1920
+cuda --set cuda.images_per_thread=8     # v3 coarsening
+cuda_coarse_dedup                       # v5 dedup
+cuda_best                               # v6 GPU setup
+sizes 1024 4096 16384
+cuda                                    # v2 baseline
