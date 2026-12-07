@@ -337,6 +337,62 @@ done
 uv run --group plots python ../scripts/plot_results.py $out
 ```
 
+### A100 at every size (CHTC)
+
+CHTC, A100-SXM4-80GB, medians from `results/final/chtc/` (one job per size, all
+on the same GPU model; its README lists the jobs). Kernel / end-to-end in ms.
+"Without dedup" is `cuda_best` with dedup off and compaction every 8 layers;
+the tiled kernel's tile doesn't fit in the A100's shared memory at 16384
+neurons and up, so this column leaves it out everywhere.
+
+| network | `cuda` | best without dedup | `cuda_best` | `cuda_best` speedup, kernel / end-to-end |
+|---|---:|---:|---:|---:|
+| 1024 × 120 | 351 / 524 | 20.2 / 45 | 9.5 / 34 | 37× / 15× |
+| 1024 × 480 | 1,414 / 1,679 | 43.4 / 91 | 11.2 / 59 | 126× / 29× |
+| 1024 × 1920 | 5,668 / 6,319 | 137 / 234 | 18.2 / 115 | 312× / 55× |
+| 4096 × 120 | 2,003 / 2,817 | 96.0 / 203 | 31.9 / 127 | 63× / 22× |
+| 4096 × 480 | 8,027 / 9,359 | 227 / 372 | 34.2 / 212 | 235× / 44× |
+| 4096 × 1920 | 32,427 / 35,685 | 752 / 1,153 | 43.4 / 467 | 748× / 76× |
+| 16384 × 120 | 12,750 / 15,942 | 864 / 1,203 | 150 / 478 | 85× / 33× |
+| 16384 × 480 | 52,356 / 58,418 | 2,924 / 3,485 | 155 / 674 | 338× / 87× |
+| 16384 × 1920 | 210,755 / 229,700 | 11,171 / 12,788 | 175 / 2,274 | 1,205× / 101× |
+| 65536 × 120 | 103,355 / 118,387 | 4,940 / 6,603 | 602 / 2,731 | 172× / 43× |
+| 65536 × 480 | 437,414 / 467,179 | 17,922 / 21,212 | 614 / 3,191 | 712× / 146× |
+| 65536 × 1920 | 1,774,400 / 1,863,450 | 69,843 / 84,957 | 680 / 6,821 | 2,611× / 273× |
+
+Kernel times reproduce within 1% between jobs; end-to-end times vary by up to
+30% between jobs of the same configuration, all of it in upload, so compare
+small optimizations by kernel time.
+
+![Edges per second against network size](results/final/chtc/figures/scaling.png)
+
+`cuda`'s throughput falls 3.3–4.5× from 1024 to 65536 neurons and the best
+configuration without dedup falls with it, but `cuda_best`'s holds steady:
+once dedup has collapsed the rows, a layer costs about the same at every
+size, and 65536 × 1920 drops from 31 minutes to 7 seconds. Without dedup, the
+kernel times at 1920 layers with the tiled kernel (which fits at 1024 and
+4096) are 131 ms at 1024 neurons and 587 ms at 4096, against the 37 ms and
+102 ms CoSpDNN reports on an A800 (the same chip as the A100) and the 73 ms
+and 89 ms SNICIT reports. Compared without dedup, which only pays off because
+every weight in these networks is equal, the champions are 1.8–6.6× ahead.
+
+![Where the end-to-end time goes, 4096 × 1920](results/final/chtc/figures/phases_4096x1920.png)
+
+Each step moves the bottleneck. The kernels are 90% of `cuda`'s time;
+after compaction, converting the weights to ELL on the host is 68%; after
+dedup it is 85%, so dedup's 17× kernel speedup at 4096 × 1920 (753 → 43 ms)
+barely shows end to end until GPU setup removes the conversion. Then the
+upload is 77% of the 476 ms that is left.
+
+Two optimizations depend on size. Coarsening (K = 8) speeds `cuda`'s kernels
+up 1.5–1.6× at 1024 and 4096 neurons but slows them at 16384 (0.61×) and 65536
+(0.86×) (`results/final/chtc/figures/coarsening.png`). The tiled kernel needs
+256 KB of shared memory per block at 16384 neurons and K = 4, and the A100
+allows 162 KB. `results/final/chtc/figures/ladder_1024x120.png` adds one
+optimization at a time, from serial (14.9 s) to `cuda_best` (38 ms) at
+1024 × 120; `results/final/chtc/ablation.md` takes each one out of
+`cuda_best` at 1024–16384 neurons.
+
 ## Running
 
 ```bash
